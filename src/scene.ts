@@ -16,9 +16,10 @@ function texture(
   map.anisotropy = 8;
   return map;
 }
-export function scene() {
+export function scene(playfield: HTMLElement) {
   const renderer = new T.WebGLRenderer({ antialias: true });
-  document.body.prepend(renderer.domElement);
+  playfield.prepend(renderer.domElement);
+  renderer.domElement.setAttribute("aria-hidden", "true");
   const world = new T.Scene(),
     cam = new T.PerspectiveCamera(54, 1, 0.15, 35000),
     plane = aircraft();
@@ -198,19 +199,14 @@ export function scene() {
   world.add(locator);
   let chase = true,
     reset = true,
-    scale = 1;
-  function resize() {
-    cam.aspect = innerWidth / innerHeight;
-    cam.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6) * scale);
-    renderer.setSize(innerWidth, innerHeight);
-  }
-  addEventListener("resize", resize);
-  resize();
+    renderHeight = 1;
   return {
-    resize(n: number) {
-      scale = n;
-      resize();
+    resize(width: number, height: number, pixelRatio: number) {
+      renderHeight = height;
+      cam.aspect = width / height;
+      cam.updateProjectionMatrix();
+      // CSS owns the display size. The DPR affects only the drawing buffer.
+      renderer.setDrawingBufferSize(width, height, pixelRatio);
     },
     toggle() {
       chase = !chase;
@@ -248,7 +244,7 @@ export function scene() {
         (Math.round(cam.position.z / (60000 / 220)) * 60000) / 220;
       const distance = cam.position.distanceTo(new T.Vector3(0, 0, -1000));
       locator.visible = distance > 2600;
-      const size = (distance * 65) / innerHeight;
+      const size = (distance * 65) / renderHeight;
       locator.scale.set(size, size / 2, 1);
       locator.position.set(0, size * 0.36, -1000);
       if (chase) cam.rotateX(-0.068);

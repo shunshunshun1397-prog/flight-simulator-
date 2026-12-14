@@ -10,77 +10,83 @@
     <title>Flight Deck • 172</title>
   </head>
   <body>
-    <header>
-      <button id="menu" aria-label="モード選択">
-        <svg width="28" height="26" viewBox="0 0 28 26">
+    <main id="playfield" aria-label="フライト画面">
+      <header>
+        <button id="menu" aria-label="モード選択">
+          <svg width="28" height="26" viewBox="0 0 28 26">
+            <path
+              fill="currentColor"
+              d="M1 16 13 3h6L7 16zm9 0L22 3h5L15 16zm-7 3h22l-3 4H1z"
+            /></svg
+          ><span id="mode">離陸練習</span>⌄
+        </button>
+        <div id="heading">
+          <div id="ticks"></div>
+          <b id="hdg"></b>
+        </div>
+        <nav>
+          <button id="camera" aria-label="視点切替">
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2"
+              fill="none"
+            >
+              <path d="M2 7h5l2-3h6l2 3h5v13H2z" />
+              <circle cx="12" cy="13" r="4" />
+            </svg></button
+          ><button id="restart" aria-label="リスタート">↻</button
+          ><button id="fullscreen" aria-label="全画面切替">⛶</button
+          ><button id="pause" aria-label="ポーズ">Ⅱ</button>
+        </nav>
+      </header>
+      <section id="left">
+        <label>AIRSPEED</label><strong id="ias"></strong> KT
+        <div>GS <b id="gs"></b></div>
+        <div>AOA <b id="aoa"></b></div>
+      </section>
+      <section id="right">
+        <label>ALTITUDE</label><strong id="alt"></strong> FT
+        <div>AGL <b id="agl"></b></div>
+        <div>FPM <b id="vs"></b></div>
+      </section>
+      <div id="reticle">
+        <div id="horizon"></div>
+        <svg width="104" height="30">
           <path
-            fill="currentColor"
-            d="M1 16 13 3h6L7 16zm9 0L22 3h5L15 16zm-7 3h22l-3 4H1z"
-          /></svg
-        ><span id="mode">離陸練習</span>⌄
-      </button>
-      <div id="heading">
-        <div id="ticks"></div>
-        <b id="hdg"></b>
-      </div>
-      <nav>
-        <button id="camera" aria-label="視点切替">
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            stroke-width="2"
+            d="M1 14h32l7 7m24 0 7-7h32"
+            stroke="#ffdb57"
+            stroke-width="3"
             fill="none"
-          >
-            <path d="M2 7h5l2-3h6l2 3h5v13H2z" />
-            <circle cx="12" cy="13" r="4" />
-          </svg></button
-        ><button id="restart" aria-label="リスタート">↻</button
-        ><button id="fullscreen" aria-label="全画面切替">⛶</button
-        ><button id="pause" aria-label="ポーズ">Ⅱ</button>
-      </nav>
-    </header>
-    <section id="left">
-      <label>AIRSPEED</label><strong id="ias"></strong> KT
-      <div>GS <b id="gs"></b></div>
-      <div>AOA <b id="aoa"></b></div>
-    </section>
-    <section id="right">
-      <label>ALTITUDE</label><strong id="alt"></strong> FT
-      <div>AGL <b id="agl"></b></div>
-      <div>FPM <b id="vs"></b></div>
-    </section>
-    <div id="reticle">
-      <div id="horizon"></div>
-      <svg width="104" height="30">
-        <path
-          d="M1 14h32l7 7m24 0 7-7h32"
-          stroke="#ffdb57"
-          stroke-width="3"
-          fill="none"
-        />
-        <circle fill="#ffdb57" cx="52" cy="14" r="3" />
-      </svg>
-    </div>
-    <div id="mouse-center" hidden aria-hidden="true"></div>
-    <div id="mouse-position" hidden aria-hidden="true"></div>
-    <div id="warning"></div>
-    <div id="stick"><i>+</i><em></em></div>
-    <footer>
-      <span id="status"></span><span id="angles"></span><span id="power"></span
-      ><span id="mouse-status"></span>
-    </footer>
-    <aside>
-      <button id="flaps"></button><button id="brake">BRAKE</button>
-      <div id="rudder">◀ RUD　　　 ▶<em></em></div>
-    </aside>
-    <div id="throttle">
-      <label>THR</label><b id="percent"></b>
-      <div id="rail"><em></em></div>
-    </div>
+          />
+          <circle fill="#ffdb57" cx="52" cy="14" r="3" />
+        </svg>
+      </div>
+      <div id="mouse-center" hidden aria-hidden="true"></div>
+      <div id="mouse-position" hidden aria-hidden="true"></div>
+      <div id="warning"></div>
+      <div id="stick"><i>+</i><em></em></div>
+      <footer>
+        <span id="status"></span><span id="angles"></span
+        ><span id="power"></span><span id="mouse-status"></span>
+      </footer>
+      <aside>
+        <button id="flaps"></button><button id="brake">BRAKE</button>
+        <div id="rudder">◀ RUD　　　 ▶<em></em></div>
+      </aside>
+      <div id="throttle">
+        <label>THR</label><b id="percent"></b>
+        <div id="rail"><em></em></div>
+      </div>
+      <div id="rotate-notice" role="status" hidden>
+        <p>スマートフォンを横向きにしてください</p>
+      </div>
+    </main>
     <dialog>
       <h2>フライト設定</h2>
+      <p id="rotate-settings" hidden>スマートフォンを横向きにしてください</p>
       <div id="modes">
         <button>離陸練習</button><button>着陸練習</button
         ><button>自由飛行</button>

@@ -6,11 +6,67 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME || "/usr/bin/chromium",
   args: ["--enable-unsafe-swiftshader"],
 });
+async function checkLayout(page, expectedRatio, showTouch = false) {
+  await page.waitForFunction(
+    ({ expectedRatio, showTouch }) => {
+      const field = document
+        .querySelector("#playfield")
+        .getBoundingClientRect();
+      const canvas = document.querySelector("#playfield canvas");
+      const view = canvas.getBoundingClientRect();
+      const marker = document
+        .querySelector("#reticle circle")
+        .getBoundingClientRect();
+      const near = (a, b) => Math.abs(a - b) < 1.1;
+      const ids = ["#menu", "#pause", "#heading", "#left", "#right", "footer"];
+      if (showTouch) ids.push("#stick", "#throttle", "aside");
+      return (
+        field.width > 0 &&
+        near(field.width, visualViewport.width) &&
+        near(field.height, visualViewport.height) &&
+        near(field.left, view.left) &&
+        near(field.top, view.top) &&
+        near(field.width, view.width) &&
+        near(field.height, view.height) &&
+        near(canvas.width, field.width * expectedRatio) &&
+        near(canvas.height, field.height * expectedRatio) &&
+        near(marker.x + marker.width / 2, view.x + view.width / 2) &&
+        near(marker.y + marker.height / 2, view.y + view.height / 2) &&
+        ids.every((id) => {
+          const box = document.querySelector(id).getBoundingClientRect();
+          return (
+            box.left >= field.left &&
+            box.right <= field.right &&
+            box.top >= field.top &&
+            box.bottom <= field.bottom
+          );
+        }) &&
+        (!showTouch ||
+          [
+            ["#left", "#stick"],
+            ["#right", "#throttle"],
+            ["footer", "aside"],
+          ].every(([a, b]) => {
+            const first = document.querySelector(a).getBoundingClientRect();
+            const second = document.querySelector(b).getBoundingClientRect();
+            return (
+              first.bottom <= second.top ||
+              first.right <= second.left ||
+              second.right <= first.left
+            );
+          }))
+      );
+    },
+    { expectedRatio, showTouch },
+  );
+}
+
 try {
   const page = await browser.newPage({
     viewport: { width: 844, height: 390 },
     hasTouch: true,
     isMobile: true,
+    deviceScaleFactor: 3,
   });
   const errors = [];
   page.on("pageerror", (e) => {
@@ -25,6 +81,22 @@ try {
   await page.waitForSelector("#ias:not(:empty)");
   await page.screenshot({ path: "/tmp/runway.png" });
   const c = await page.context().newCDPSession(page);
+  const phoneMetrics = (width, height, portrait = false) =>
+    c.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 3,
+      mobile: true,
+      screenOrientation: {
+        type: portrait ? "portraitPrimary" : "landscapePrimary",
+        angle: portrait ? 0 : 90,
+      },
+    });
+  await checkLayout(page, 1.6, true);
+  await phoneMetrics(667, 265);
+  await checkLayout(page, 1.6, true);
+  await phoneMetrics(844, 390);
+  await checkLayout(page, 1.6, true);
   const touchPoints = [];
   for (const id of ["stick", "throttle", "brake", "rudder"]) {
     const b = await page.locator("#" + id).boundingBox();
@@ -105,6 +177,21 @@ try {
     document.querySelector("#flaps").textContent.includes("20"),
   );
 
+  // Rotate during approach: the altitude must freeze and continue on return.
+  await phoneMetrics(390, 844, true);
+  await page.waitForSelector("#rotate-notice");
+  await checkLayout(page, 1.6);
+  const pausedAltitude = await page.locator("#alt").textContent();
+  await page.waitForTimeout(750);
+  assert.equal(await page.locator("#alt").textContent(), pausedAltitude);
+  await phoneMetrics(844, 390);
+  await page.waitForSelector("#rotate-notice", { state: "hidden" });
+  await checkLayout(page, 1.6, true);
+  await page.waitForFunction(
+    (previous) => document.querySelector("#alt").textContent !== previous,
+    pausedAltitude,
+  );
+
   const desktop = await browser.newPage({
     viewport: { width: 1280, height: 720 },
   });
@@ -115,8 +202,14 @@ try {
     state: "attached",
   });
   assert.equal(await desktop.locator("#stick").isVisible(), false);
+  await desktop.setViewportSize({ width: 480, height: 800 });
+  await checkLayout(desktop, 1);
+  assert.equal(await desktop.locator("#rotate-notice").isVisible(), false);
+  await desktop.setViewportSize({ width: 1280, height: 720 });
+  await checkLayout(desktop, 1);
   await desktop.click("#fullscreen");
   await desktop.waitForFunction(() => !!document.fullscreenElement);
+  await checkLayout(desktop, 1);
   await desktop.click("#menu");
   await desktop.getByText("自由飛行", { exact: true }).click();
   await desktop.keyboard.press("m");
