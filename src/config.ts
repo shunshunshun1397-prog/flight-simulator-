@@ -5,6 +5,8 @@ export const plane = {
   span: 11,
   power: 134000,
   inertia: new Vector3(1800, 2500, 1300),
+  // Provisional simulator indication bands, in KIAS.
+  speeds: { stall: [48, 46, 43, 40], flapLow: 40, flapHigh: 85, max: 160 },
   flaps: [0, 10, 20, 30],
   gear: [
     new Vector3(-1, -1.25, 0.23),

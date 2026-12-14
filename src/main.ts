@@ -1,7 +1,7 @@
 import "./main.css";
 import { Simulation, type Mode } from "./physics";
 import { grades, type Touch as Touchdown } from "./landing";
-import { tune, airport, kt, deg, plane } from "./config";
+import { tune, kt, deg, plane } from "./config";
 import {
   clamp,
   keyboardAxis,
@@ -11,11 +11,15 @@ import {
   touchDefaults,
   type ControlMode,
 } from "./pilot";
+import { instrumentPanel } from "./panel";
+import { runway, type Runway } from "./navigation";
 import { scene } from "./scene";
 const el = (id: string) => document.getElementById(id)!;
 const playfield = el("playfield");
 const sim = new Simulation();
 const view = scene(playfield);
+const panel = instrumentPanel();
+let activeRunway: Runway = panel.runway;
 const mobilePointer = matchMedia("(hover: none) and (pointer: coarse)");
 let rotationPaused = false;
 let redraw = true;
@@ -124,6 +128,20 @@ function saveControls() {
 function reset(mode: Mode) {
   clear();
   sim.reset(mode);
+  activeRunway = panel.runway;
+  if (mode === "landing") {
+    const r = runway(activeRunway),
+      f = sim.flight;
+    if (panel.start === "high") f.pos.y += 65;
+    if (panel.start === "low") f.pos.y -= 65;
+    if (panel.start === "left") f.pos.x -= 150 * r.axis;
+    if (panel.start === "right") f.pos.x += 150 * r.axis;
+    f.pos.z = r.threshold + r.axis * f.pos.z;
+    if (r.axis < 0) {
+      f.vel.z *= -1;
+      f.attitude.premultiply(f.attitude.clone().set(0, 1, 0, 0));
+    }
+  }
   trim = 0;
   view.reset();
   dialog.close();
@@ -307,11 +325,28 @@ function preventPlayGesture(event: Event) {
   if (!dialog.open && event.cancelable) event.preventDefault();
 }
 const gestureOptions = { capture: true, passive: false };
-for (const type of ["touchmove", "contextmenu"]) {
-  playfield.addEventListener(type, preventPlayGesture, gestureOptions);
-}
-// Safari may target the document for proprietary gesture events.
-for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+// A touch on inert scenery has no flight action to preserve. Suppress
+// Safari's default handling before it can start recognizing a double tap.
+document.addEventListener(
+  "touchstart",
+  (event) => {
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      !target.closest("button, #stick, #throttle, #rudder")
+    ) {
+      preventPlayGesture(event);
+    }
+  },
+  gestureOptions,
+);
+for (const type of [
+  "touchmove",
+  "contextmenu",
+  "gesturestart",
+  "gesturechange",
+  "gestureend",
+]) {
   document.addEventListener(type, preventPlayGesture, gestureOptions);
 }
 
@@ -319,7 +354,7 @@ let lastPlayTap: { x: number; y: number; time: number } | undefined;
 dialog.addEventListener("close", () => {
   lastPlayTap = undefined;
 });
-playfield.addEventListener(
+document.addEventListener(
   "touchend",
   (event) => {
     if (dialog.open) return;
@@ -455,9 +490,6 @@ for (const [id, delta] of [
       : 0;
   });
 }
-el("debug-toggle").onchange = () => {
-  el("debug").hidden = !(el("debug-toggle") as HTMLInputElement).checked;
-};
 let frames = 0,
   steps = 0,
   sampleStart = performance.now();
@@ -475,6 +507,7 @@ function debug(now: number) {
   write(
     "debug",
     [
+      `表示 ${visualViewport?.scale.toFixed(2) ?? "—"}× ${Math.round(visualViewport?.width ?? innerWidth)}×${Math.round(visualViewport?.height ?? innerHeight)} CSS px`,
       `${Math.round(frames / seconds)} FPS　${Math.round(steps / seconds)} Hz`,
       `揚力 ${Math.round(d.lift)}　抗力 ${Math.round(d.drag)}　推力 ${Math.round(d.thrust)} N`,
       `α ${(f.alpha / deg).toFixed(1)}°　β ${(f.beta / deg).toFixed(1)}°　${d.load.toFixed(2)} g`,
@@ -544,23 +577,11 @@ function hud() {
   const f = sim.flight,
     u = f.input,
     { pitch, roll, heading } = f.angles;
-  write("ias", round(f.speed / kt));
-  write("gs", round(f.groundSpeed / kt));
-  write("alt", round(f.pos.y / 0.3048));
-  write(
-    "agl",
-    Math.max(0, round((f.pos.y - airport.elevation - 1.25) / 0.3048)),
-  );
-  write("vs", round((f.vel.y * 60) / 0.3048));
-  write("aoa", (f.alpha / deg).toFixed(1) + "°");
   write("hdg", compass(heading) + "°");
   el("ticks").style.transform = "translateX(" + -(180 + heading) * 1.8 + "px)";
   write("angles", `P ${round(pitch)}°　R ${round(roll)}°`);
   write("status", f.contact ? "● ON GROUND" : "● AIRBORNE");
-  write("warning", f.stall ? "　STALL　" : f.warning ? "　失速注意　" : "");
   write("trim-zero", "TRIM " + Math.round(trim * 100) + "%");
-  el("horizon").style.transform =
-    `rotate(${-roll}deg) translateY(${clamp(pitch / 40) * 70}px)`;
   write("percent", round(u.throttle * 100) + "%");
   showFlaps();
   write(
@@ -661,7 +682,9 @@ function frame(now: number) {
     if (sim.flight.crashed) pause();
   }
   if (!document.hidden && (running || redraw)) {
+    view.setInstruments(activeRunway, panel.fpv);
     view.draw(sim.flight, running ? dt : 0);
+    panel.update(sim.flight, activeRunway, now, view.eye);
     hud();
     redraw = false;
   }
