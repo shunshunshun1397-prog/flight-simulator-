@@ -1,6 +1,7 @@
 import "./main.css";
 import { Simulation, type Mode } from "./physics";
-import { airport, kt, deg, plane } from "./config";
+import { grades, type Touch as Touchdown } from "./landing";
+import { tune, airport, kt, deg, plane } from "./config";
 import {
   clamp,
   keyboardAxis,
@@ -129,21 +130,34 @@ function reset(mode: Mode) {
 }
 function pause() {
   if (dialog.open) {
-    if (sim.flight.pos.y < airport.elevation) reset(sim.flight.mode);
+    if (sim.flight.crashed) reset(sim.flight.mode);
     dialog.close();
     last = performance.now();
     return;
   }
   clear();
-  const t = sim.flight.records.at(-1);
-  write(
-    "report",
-    sim.flight.pos.y < airport.elevation
-      ? "地面に衝突しました。モードを選んで再開してください。"
-      : t
-        ? `接地  ${t.wheel === 2 ? "前脚" : "主脚"}　GS ${Math.round(t.speed / kt)} kt　降下 ${t.sink.toFixed(2)} m/s　ピッチ ${t.pitch.toFixed(1)}°　ロール ${t.roll.toFixed(1)}°　中心線から ${Math.abs(t.offset).toFixed(1)} m　端から ${Math.round(t.distance)} m`
-        : "",
-  );
+  const { landing, crashed, strike } = sim.flight;
+  function describe(t: Touchdown) {
+    return `${["左主脚", "右主脚", "前脚"][t.wheel]}　${t.time.toFixed(2)} s
+対気 ${(t.air / kt).toFixed(1)} kt　対地 ${(t.speed / kt).toFixed(1)} kt　降下 ${Math.round((t.sink * 60) / 0.3048)} ft/min
+ピッチ ${t.pitch.toFixed(1)}°　ロール ${t.roll.toFixed(1)}°　方位差 ${t.deviation.toFixed(1)}°
+中心線から ${Math.abs(t.offset).toFixed(1)} m　進入端から ${t.distance.toFixed(1)} m`;
+  }
+  const lines = crashed ? ["墜落　再開時にリスタートします"] : [];
+  if (strike) lines.push(strike + "が地面に接触");
+  if (landing) {
+    lines.push(
+      grades[landing.grade] + "（暫定判定）",
+      `最大荷重 ${(landing.peak / 1000).toFixed(1)} kN　バウンド ${landing.bounces} 回　停止距離 ${landing.stop === undefined ? "未確定" : landing.stop.toFixed(1) + " m"}`,
+    );
+    if (landing.first.wheel === 2)
+      lines.push("初回接地　" + describe(landing.first));
+    if (landing.firstMain)
+      lines.push("初回主脚　" + describe(landing.firstMain));
+    lines.push("最終接地　" + describe(landing.final));
+  }
+  write("report", lines.join("\n"));
+  dialog.scrollTop = 0;
   dialog.showModal();
 }
 document.querySelectorAll<HTMLButtonElement>("#modes button").forEach(
@@ -368,6 +382,50 @@ drag(
   },
   () => {},
 );
+for (const [id, delta] of [
+  ["trim-down", -1],
+  ["trim-up", 1],
+  ["trim-zero", 0],
+] as const) {
+  el(id).onclick = () => {
+    trim = delta
+      ? clamp(trim + delta * 0.01, -tune.trimLimit, tune.trimLimit)
+      : 0;
+  };
+}
+el("debug-toggle").onchange = () => {
+  el("debug").hidden = !(el("debug-toggle") as HTMLInputElement).checked;
+};
+let frames = 0,
+  steps = 0,
+  sampleStart = performance.now();
+function debug(now: number) {
+  if (el("debug").hidden) {
+    sampleStart = now;
+    frames = steps = 0;
+    return;
+  }
+  frames++;
+  const seconds = (now - sampleStart) / 1000;
+  if (seconds < 0.4) return;
+  const f = sim.flight,
+    d = f.data;
+  write(
+    "debug",
+    [
+      `${Math.round(frames / seconds)} FPS　${Math.round(steps / seconds)} Hz`,
+      `揚力 ${Math.round(d.lift)}　抗力 ${Math.round(d.drag)}　推力 ${Math.round(d.thrust)} N`,
+      `α ${(f.alpha / deg).toFixed(1)}°　β ${(f.beta / deg).toFixed(1)}°　${d.load.toFixed(2)} g`,
+      `CL ${d.cl.toFixed(3)}　CD ${d.cd.toFixed(3)}　誘導抗力 ×${d.ground.toFixed(3)}`,
+      ...f.wheels.map(
+        (w, i) =>
+          `${["左", "右", "前"][i]} ${w.contact ? "接地" : "空中"}　${(w.compression * 1000).toFixed(1)} mm　${Math.round(w.normal)} N`,
+      ),
+    ].join("\n"),
+  );
+  frames = steps = 0;
+  sampleStart = now;
+}
 const held = (key: string) => +keys.has("Key" + key);
 function update(dt: number) {
   const u = input(),
@@ -376,9 +434,10 @@ function update(dt: number) {
   keyRoll = keyboardAxis(keyRoll, 0.68 * (held("D") - held("A")), dt);
   keyYaw = keyboardAxis(keyYaw, 0.65 * (held("E") - held("Q")), dt);
   trim = clamp(
-    trim + dt * 0.12 * (Number(keys.has("Home")) - Number(keys.has("End"))),
-    -0.35,
-    0.35,
+    trim +
+      dt * tune.trimRate * (Number(keys.has("Home")) - Number(keys.has("End"))),
+    -tune.trimLimit,
+    tune.trimLimit,
   );
   const pitch = mouseEnabled
     ? mouseAxis(mouseY, value("mouse-pitch")) * (invert.checked ? -1 : 1)
@@ -396,7 +455,8 @@ function update(dt: number) {
     touchAxis(x, value("touch-roll") / 100, expo, deadZone),
     dt,
   );
-  u.pitch = clamp(touchPitch + gain * keyPitch + pitch + trim);
+  u.pitch = clamp(touchPitch + gain * keyPitch + pitch);
+  u.trim = trim;
   u.roll = clamp(touchRoll + gain * keyRoll + roll);
   u.yaw = clamp(rudder + keyYaw);
   u.brake = brake || !!held("B");
@@ -425,14 +485,18 @@ function hud() {
   write("ias", round(f.speed / kt));
   write("gs", round(f.groundSpeed / kt));
   write("alt", round(f.pos.y / 0.3048));
-  write("agl", round((f.pos.y - airport.elevation - 1.25) / 0.3048));
+  write(
+    "agl",
+    Math.max(0, round((f.pos.y - airport.elevation - 1.25) / 0.3048)),
+  );
   write("vs", round((f.vel.y * 60) / 0.3048));
   write("aoa", (f.alpha / deg).toFixed(1) + "°");
   write("hdg", compass(heading) + "°");
   el("ticks").style.transform = "translateX(" + -(180 + heading) * 1.8 + "px)";
   write("angles", `P ${round(pitch)}°　R ${round(roll)}°`);
   write("status", f.contact ? "● ON GROUND" : "● AIRBORNE");
-  write("warning", f.stall ? "　STALL　" : "");
+  write("warning", f.stall ? "　STALL　" : f.warning ? "　失速注意　" : "");
+  write("trim-zero", "TRIM " + Math.round(trim * 100) + "%");
   el("horizon").style.transform =
     `rotate(${-roll}deg) translateY(${clamp(pitch / 40) * 70}px)`;
   write("percent", round(u.throttle * 100) + "%");
@@ -525,8 +589,11 @@ function frame(now: number) {
   const running = !document.hidden && !dialog.open && !rotationPaused;
   if (running) {
     update(dt);
+    const before = sim.flight.elapsed;
     sim.advance(dt);
-    if (sim.flight.pos.y < airport.elevation) pause();
+    steps += Math.round((sim.flight.elapsed - before) * sim.hz);
+    debug(now);
+    if (sim.flight.crashed) pause();
   }
   if (!document.hidden && (running || redraw)) {
     view.draw(sim.flight, running ? dt : 0);

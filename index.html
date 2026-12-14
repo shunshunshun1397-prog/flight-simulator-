@@ -68,7 +68,13 @@
       <div id="mouse-position" hidden aria-hidden="true"></div>
       <div id="warning"></div>
       <div id="stick"><i>+</i><em></em></div>
+      <pre id="debug" hidden></pre>
       <footer>
+        <div id="trim-controls">
+          <button id="trim-down" aria-label="トリム下げ">−</button
+          ><button id="trim-zero" aria-label="トリムリセット"></button
+          ><button id="trim-up" aria-label="トリム上げ">＋</button>
+        </div>
         <span id="status"></span><span id="angles"></span
         ><span id="power"></span><span id="mouse-status"></span>
       </footer>
@@ -86,6 +92,7 @@
     </main>
     <dialog>
       <h2>フライト設定</h2>
+      <p id="report"></p>
       <p id="rotate-settings" hidden>スマートフォンを横向きにしてください</p>
       <div id="modes">
         <button>離陸練習</button><button>着陸練習</button
@@ -207,7 +214,7 @@
         </select>
         Hz</label
       >
-      <p id="report"></p>
+      <label><input id="debug-toggle" type="checkbox" />物理デバッグ表示</label>
       <button id="resume">飛行に戻る</button>
     </dialog>
     <script type="module" src="/src/main.ts"></script>

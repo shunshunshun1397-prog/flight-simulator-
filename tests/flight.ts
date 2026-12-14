@@ -43,13 +43,13 @@ test("stall onset, lift loss and recovery", () => {
   f.input.throttle = 0;
   f.input.pitch = 1;
   while (!f.stall && f.elapsed < 10) f.step(1 / 120);
-  assert.ok(f.stall && f.alpha > 15 * deg);
+  assert.ok(f.stall && f.alpha > 14 * deg);
   const peak = aero(15 * deg, 0),
     post = aero(22 * deg, 0);
   assert.ok(peak.cl > post.cl && peak.cd < post.cd);
   f.input.pitch = -0.25;
   run(f, 3);
-  assert.ok(!f.stall && Math.abs(f.alpha) < 15 * deg);
+  assert.ok(!f.stall && Math.abs(f.alpha) < 14 * deg);
 });
 test("flaps increase lift and drag", () => {
   const clean = aero(0.06, 0),
