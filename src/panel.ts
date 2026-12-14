@@ -4,9 +4,7 @@ import {
   approachInfo,
   headingDelta,
   nm,
-  papiSignal,
   runway,
-  type Position,
   type Runway,
 } from "./navigation";
 import { feet, readings } from "./instruments";
@@ -107,7 +105,7 @@ export function instrumentPanel() {
     get fpv() {
       return checks.detail.checked && checks.fpv.checked;
     },
-    update(f: Flight, id: Runway, now: number, eye: Position) {
+    update(f: Flight, id: Runway, now: number) {
       if (previous === f && now - last < 50) return;
       const m = readings(f),
         rawVs = m.vs;
@@ -117,15 +115,21 @@ export function instrumentPanel() {
           : rawVs;
       previous = f;
       last = now;
-      const { roll, heading } = f.angles;
-      element("bank-index").style.transform =
-        `rotate(${clamp(roll / 60) * 60}deg)`;
+      const { heading } = f.angles;
       put("ias", Math.round(m.ias));
       put("tas", Math.round(m.tas));
       put("gs", Math.round(m.gs));
       put("alt", Math.round(m.msl));
       put("agl", Math.round(m.agl));
-      put("vs", (vs >= 5 ? "+" : "") + Math.round(vs / 10) * 10);
+      const roundedVs = Math.round(vs / 10) * 10;
+      put(
+        "vs",
+        roundedVs > 0
+          ? "+" + roundedVs
+          : roundedVs < 0
+            ? "−" + Math.abs(roundedVs)
+            : "0",
+      );
       put("track", m.track === null ? "—" : formatHeading(m.track));
       put("aoa", (f.alpha / deg).toFixed(1) + "°");
       put("load", f.data.load.toFixed(1));
@@ -164,7 +168,7 @@ export function instrumentPanel() {
       put("rwy-summary", runwaySummary);
       put(
         "runway-info",
-        `RWY ${id} ${formatHeading(r.heading)} · ${(info.distance / nm).toFixed(2)} NM · ELEV ${Math.round(r.elevation * feet)} ft · XT ${Math.round(info.cross)} m · Δ ${Math.round(info.heightError * feet)} ft`,
+        `RWY ${id} ${formatHeading(r.heading)} · ${(info.distance / nm).toFixed(2)} NM · ELEV ${Math.round(r.elevation * feet)} ft · XT ${Math.round(info.cross * feet)} ft · Δ ${Math.round(info.heightError * feet)} ft`,
       );
       put(
         "ils-status",
@@ -179,7 +183,8 @@ export function instrumentPanel() {
         element("gs-needle").style.top =
           50 + 50 * clamp(info.gs / approachConfig.gsFullScale) + "%";
       }
-      const lamps = papiSignal(eye, id);
+    },
+    updatePapi(lamps: readonly boolean[] | null) {
       element("papi").style.visibility = lamps ? "visible" : "hidden";
       dots.forEach((dot, i) =>
         dot.classList.toggle("white", lamps?.[i] ?? false),

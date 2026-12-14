@@ -5,6 +5,7 @@ import { Flight } from "../src/physics";
 import {
   readings,
   projectPitchMark,
+  bankPointer,
   projectVelocity,
 } from "../src/instruments";
 import {
@@ -111,3 +112,11 @@ for (const id of ["09", "27"] as const) {
     );
   });
 }
+
+test("bank pointer follows both signs and distinguishes off-scale bank", () => {
+  for (const angle of [-45, -30, -15, -5, 0, 5, 15, 30, 45]) {
+    assert.deepEqual(bankPointer(angle), { angle, limit: null });
+  }
+  assert.deepEqual(bankPointer(-45.01), { angle: null, limit: "left" });
+  assert.deepEqual(bankPointer(90), { angle: null, limit: "right" });
+});

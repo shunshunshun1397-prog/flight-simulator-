@@ -3,7 +3,8 @@ import { cockpitEye, cockpitModel } from "./cockpit";
 import type { ViewMode } from "./view-settings";
 import { airport as r } from "./config";
 import { projectPitchMark, projectVelocity } from "./instruments";
-import { papiPositions, papiSignal, type Runway } from "./navigation";
+import { papiLights } from "./papi-lights";
+import { papiSignal, type Runway } from "./navigation";
 import { aircraft } from "./model";
 import type { Flight } from "./physics";
 function texture(
@@ -32,14 +33,19 @@ export function scene(playfield: HTMLElement) {
   const pitchScale = playfield.querySelector<HTMLElement>("#pitch-scale")!;
   const rungs = Array.from({ length: 19 }, (_, i) => {
     const angle = (i - 9) * 5;
-    const node = document.createElement("span");
+    const node = document.createElement("div");
     node.dataset.pitch = String(angle);
     if (angle !== 0) {
-      for (let side = 0; side < 2; side++) {
+      for (const side of ["left", "right"]) {
+        const arm = document.createElement("span");
+        arm.className = "pitch-arm " + side;
         const text = document.createElement("b");
         text.textContent = String(Math.abs(angle));
-        node.append(text);
+        arm.append(text);
+        node.append(arm);
       }
+    } else {
+      node.setAttribute("aria-label", "水平線");
     }
     pitchScale.append(node);
     return { node, angle };
@@ -219,26 +225,9 @@ export function scene(playfield: HTMLElement) {
   locator.renderOrder = 5;
   world.add(locator);
   const fpv = playfield.querySelector<HTMLElement>("#fpv")!;
-  const papi = (["09", "27"] as const).map((id) => ({
-    id,
-    points: new T.Points(
-      new T.BufferGeometry()
-        .setFromPoints(
-          papiPositions(id).map((p) => new T.Vector3(p.x, p.y, p.z)),
-        )
-        .setAttribute(
-          "color",
-          new T.Float32BufferAttribute(new Float32Array(12), 3),
-        ),
-      new T.PointsMaterial({
-        size: 3,
-        sizeAttenuation: false,
-        vertexColors: true,
-        fog: false,
-      }),
-    ),
-  }));
-  for (const { points } of papi) world.add(points);
+  const papi = { "09": papiLights("09"), "27": papiLights("27") };
+  world.add(papi["09"].group, papi["27"].group);
+  let lamps: boolean[] | null = null;
   let runway: Runway = "09",
     showFpv = true,
     showLadder = true;
@@ -255,7 +244,9 @@ export function scene(playfield: HTMLElement) {
       // CSS owns the display size. The DPR affects only the drawing buffer.
       renderer.setDrawingBufferSize(width, height, pixelRatio);
     },
-    eye: cam.position,
+    get papiSignal() {
+      return lamps;
+    },
     setInstruments(id: Runway, fpvEnabled: boolean, ladderEnabled: boolean) {
       runway = id;
       showFpv = fpvEnabled;
@@ -326,7 +317,7 @@ export function scene(playfield: HTMLElement) {
             node.hidden = true;
             continue;
           }
-          const half = angle === 0 ? 11 : 4.5;
+          const half = angle === 0 ? 12 : 6.5;
           const left = projectPitchMark(cam, heading, angle, -half),
             right = projectPitchMark(cam, heading, angle, half);
           node.hidden = !left || !right;
@@ -345,14 +336,15 @@ export function scene(playfield: HTMLElement) {
         fpv.style.left = marker.x.toFixed(2) + "%";
         fpv.style.top = marker.y.toFixed(2) + "%";
       }
-      for (const { id, points } of papi) {
-        const lamps = id === runway ? papiSignal(cam.position, id) : null;
-        points.visible = !!lamps;
-        if (!lamps) continue;
-        const colors = points.geometry.attributes.color;
-        for (const [i, white] of lamps.entries())
-          colors.setXYZ(i, 1, white ? 1 : 0.035, white ? 1 : 0.02);
-        colors.needsUpdate = true;
+      lamps = papiSignal(cam.position, runway);
+      const focalPixels =
+        renderHeight / (2 * Math.tan((cam.fov * Math.PI) / 360));
+      for (const id of ["09", "27"] as const) {
+        papi[id].update(
+          id === runway ? lamps : null,
+          cam.position,
+          focalPixels,
+        );
       }
       renderer.render(world, cam);
     },

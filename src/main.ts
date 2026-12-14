@@ -11,6 +11,7 @@ import {
   touchDefaults,
   type ControlMode,
 } from "./pilot";
+import { bankPointer, feet } from "./instruments";
 import { instrumentPanel } from "./panel";
 import { runway, type Runway } from "./navigation";
 import { viewSettings } from "./view-settings";
@@ -166,7 +167,7 @@ function pause() {
     return `${["左主脚", "右主脚", "前脚"][t.wheel]}　${t.time.toFixed(2)} s
 対気 ${(t.air / kt).toFixed(1)} kt　対地 ${(t.speed / kt).toFixed(1)} kt　降下 ${Math.round((t.sink * 60) / 0.3048)} ft/min
 ピッチ ${t.pitch.toFixed(1)}°　ロール ${t.roll.toFixed(1)}°　方位差 ${t.deviation.toFixed(1)}°
-中心線から ${Math.abs(t.offset).toFixed(1)} m　進入端から ${t.distance.toFixed(1)} m`;
+中心線から ${Math.round(Math.abs(t.offset) * feet)} ft　進入端から ${t.distance.toFixed(1)} m`;
   }
   const lines = crashed ? ["墜落　再開時にリスタートします"] : [];
   if (strike) lines.push(strike + "が地面に接触");
@@ -224,17 +225,12 @@ const stickTravel = 0.33;
 function sizeStick() {
   const stick = el("stick");
   const field = playfield.getBoundingClientRect();
-  const footer = el("trim-controls").getBoundingClientRect();
-  const hud = el("left").getBoundingClientRect();
-  if (controlMode !== "touch" || !footer.width) return;
-  const bounds = stick.getBoundingClientRect();
-  const available =
-    Math.min(
-      bounds.bottom - hud.bottom,
-      footer.left - bounds.left,
-      field.width,
-    ) - 8;
-  stick.style.setProperty("--stick-limit", Math.max(0, available) + "px");
+  const controls = document.querySelector("aside")!.getBoundingClientRect();
+  if (controlMode !== "touch" || !controls.width) return;
+  stick.style.setProperty(
+    "--stick-free-right",
+    controls.left - field.left - 8 + "px",
+  );
   el("stick-preview").style.width = stick.getBoundingClientRect().width + "px";
 }
 function showTouchSettings() {
@@ -578,14 +574,30 @@ for (let i = -6; i <= 18; i++) {
   el("ticks").append(mark);
 }
 el("ticks").style.width = "1296px";
+const bankScale = el("bank-scale");
+const bankIndex = el("bank-index");
+const leftBankLimit = el("bank-left-limit"),
+  rightBankLimit = el("bank-right-limit");
+for (const angle of [-45, -30, -15, -5, 0, 5, 15, 30, 45]) {
+  const tick = document.createElement("span");
+  tick.dataset.bank = String(angle);
+  tick.dataset.mark = String(Math.abs(angle));
+  tick.style.setProperty("--bank-angle", angle + "deg");
+  bankScale.append(tick);
+}
 const round = Math.round;
 function hud() {
   const f = sim.flight,
     u = f.input,
-    { pitch, roll, heading } = f.angles;
+    { roll, heading } = f.angles;
   write("hdg", compass(heading) + "°");
   el("ticks").style.transform = "translateX(" + -(180 + heading) * 1.8 + "px)";
-  write("angles", `P ${round(pitch)}°　R ${round(roll)}°`);
+  const bank = bankPointer(roll);
+  bankIndex.hidden = bank.angle === null;
+  leftBankLimit.hidden = bank.limit !== "left";
+  rightBankLimit.hidden = bank.limit !== "right";
+  if (bank.angle !== null)
+    bankIndex.style.setProperty("--bank-angle", bank.angle.toFixed(2) + "deg");
   write("status", f.contact ? "● ON GROUND" : "● AIRBORNE");
   write("trim-zero", "TRIM " + Math.round(trim * 100) + "%");
   write("percent", round(u.throttle * 100) + "%");
@@ -656,6 +668,10 @@ function syncViewSize() {
 
   sizeStick();
   sizeThrottle();
+  const statusHeight = document
+    .querySelector("footer")!
+    .getBoundingClientRect().height;
+  playfield.style.setProperty("--status-height", statusHeight + "px");
   // Use screen orientation for mobile. Browser bars can shrink the usable
   // height without changing the physical orientation of the phone.
   const portrait =
@@ -688,7 +704,9 @@ for (const element of [
   el("left"),
   el("right"),
   el("trim-controls"),
+  document.querySelector("aside")!,
   document.querySelector("header nav")!,
+  document.querySelector("footer")!,
 ])
   layoutObserver.observe(element);
 addEventListener("resize", scheduleResize);
@@ -715,7 +733,8 @@ function frame(now: number) {
     view.setView(cameraPrefs.mode);
     view.setInstruments(activeRunway, panel.fpv, panel.ladder);
     view.draw(sim.flight, running ? dt : 0);
-    panel.update(sim.flight, activeRunway, now, view.eye);
+    panel.update(sim.flight, activeRunway, now);
+    panel.updatePapi(view.papiSignal);
     hud();
     redraw = false;
   }

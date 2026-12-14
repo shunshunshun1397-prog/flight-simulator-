@@ -55,3 +55,10 @@ export function projectPitchMark(
     .multiplyScalar(10);
   return projectVelocity(ladderRay, camera, false);
 }
+
+// An off-scale bank has a direction but no angle on the printed scale.
+export function bankPointer(roll: number) {
+  if (roll < -45) return { angle: null, limit: "left" } as const;
+  if (roll > 45) return { angle: null, limit: "right" } as const;
+  return { angle: roll, limit: null } as const;
+}

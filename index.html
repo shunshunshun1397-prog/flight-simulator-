@@ -44,20 +44,27 @@
           ><button id="pause" aria-label="ポーズ">Ⅱ</button>
         </nav>
       </header>
+      <div id="papi" aria-label="PAPI"><i></i><i></i><i></i><i></i></div>
       <section id="left">
         <label>IAS · KT</label>
         <strong id="ias"></strong>
-        <div>GS <b id="gs"></b></div>
-        <div class="details">TAS <b id="tas"></b></div>
+        <div>
+          GS <span><b id="gs"></b> kt</span>
+        </div>
+        <div class="details">
+          TAS <span><b id="tas"></b> kt</span>
+        </div>
         <div>α <b id="aoa"></b></div>
         <div>G <b id="load"></b></div>
         <div class="details">M <b id="mach"></b></div>
       </section>
       <section id="right">
+        <div id="vertical-speed">VS <b id="vs"></b> ft/min</div>
         <label>MSL · FT</label>
         <strong id="alt"></strong>
-        <div>AGL <b id="agl"></b></div>
-        <div>V/S <b id="vs"></b></div>
+        <div>
+          AGL <span><b id="agl"></b> ft</span>
+        </div>
         <div class="details">TRK <b id="track"></b></div>
         <div id="rwy-summary"></div>
       </section>
@@ -65,11 +72,14 @@
         <div id="pitch-scale"></div>
       </div>
       <div id="bank" aria-label="バンク角">
-        <div id="bank-scale">
-          <span>60</span><span>30</span><span>0</span><span>30</span
-          ><span>60</span>
+        <div id="bank-scale" aria-hidden="true"></div>
+        <div id="bank-index" aria-hidden="true"></div>
+        <div id="bank-left-limit" class="bank-limit" hidden aria-hidden="true">
+          ‹
         </div>
-        <div id="bank-index">▲</div>
+        <div id="bank-right-limit" class="bank-limit" hidden aria-hidden="true">
+          ›
+        </div>
       </div>
       <div id="fpv" hidden aria-label="対地飛行経路"><span></span></div>
       <div id="approach-display">
@@ -79,7 +89,6 @@
           <div id="loc-scale" class="deviation"><i id="loc-needle"></i></div>
           <div id="gs-scale" class="deviation"><i id="gs-needle"></i></div>
         </div>
-        <div id="papi" aria-label="PAPI"><i></i><i></i><i></i><i></i></div>
       </div>
       <div id="reticle">
         <svg width="104" height="30">
@@ -99,7 +108,7 @@
       <div id="stick"><i>+</i><em></em></div>
       <pre id="debug" hidden></pre>
       <footer>
-        <span id="status"></span><span id="angles"></span
+        <span id="status"></span>
         ><span id="power"></span><span id="mouse-status"></span>
       </footer>
       <aside aria-label="操縦コントロール">
@@ -309,7 +318,7 @@
             id="touch-size"
             type="range"
             min="60"
-            max="160"
+            max="400"
             step="5"
             value="100"
           />
