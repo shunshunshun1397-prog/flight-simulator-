@@ -32,14 +32,19 @@ export function scene(playfield: HTMLElement) {
   const pitchScale = playfield.querySelector<HTMLElement>("#pitch-scale")!;
   const rungs = Array.from({ length: 19 }, (_, i) => {
     const angle = (i - 9) * 5;
-    const node = document.createElement("span");
+    const node = document.createElement("div");
     node.dataset.pitch = String(angle);
     if (angle !== 0) {
-      for (let side = 0; side < 2; side++) {
+      for (const side of ["left", "right"]) {
+        const arm = document.createElement("span");
+        arm.className = "pitch-arm " + side;
         const text = document.createElement("b");
         text.textContent = String(Math.abs(angle));
-        node.append(text);
+        arm.append(text);
+        node.append(arm);
       }
+    } else {
+      node.setAttribute("aria-label", "水平線");
     }
     pitchScale.append(node);
     return { node, angle };
@@ -326,7 +331,7 @@ export function scene(playfield: HTMLElement) {
             node.hidden = true;
             continue;
           }
-          const half = angle === 0 ? 11 : 4.5;
+          const half = angle === 0 ? 12 : 6.5;
           const left = projectPitchMark(cam, heading, angle, -half),
             right = projectPitchMark(cam, heading, angle, half);
           node.hidden = !left || !right;

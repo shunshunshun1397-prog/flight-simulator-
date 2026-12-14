@@ -117,9 +117,7 @@ export function instrumentPanel() {
           : rawVs;
       previous = f;
       last = now;
-      const { roll, heading } = f.angles;
-      element("bank-index").style.transform =
-        `rotate(${clamp(roll / 60) * 60}deg)`;
+      const { heading } = f.angles;
       put("ias", Math.round(m.ias));
       put("tas", Math.round(m.tas));
       put("gs", Math.round(m.gs));

@@ -11,6 +11,7 @@ import {
   touchDefaults,
   type ControlMode,
 } from "./pilot";
+import { bankPointer } from "./instruments";
 import { instrumentPanel } from "./panel";
 import { runway, type Runway } from "./navigation";
 import { viewSettings } from "./view-settings";
@@ -578,14 +579,30 @@ for (let i = -6; i <= 18; i++) {
   el("ticks").append(mark);
 }
 el("ticks").style.width = "1296px";
+const bankScale = el("bank-scale");
+const bankIndex = el("bank-index");
+const leftBankLimit = el("bank-left-limit"),
+  rightBankLimit = el("bank-right-limit");
+for (const angle of [-45, -30, -15, -5, 0, 5, 15, 30, 45]) {
+  const tick = document.createElement("span");
+  tick.dataset.bank = String(angle);
+  tick.dataset.mark = String(Math.abs(angle));
+  tick.style.setProperty("--bank-angle", angle + "deg");
+  bankScale.append(tick);
+}
 const round = Math.round;
 function hud() {
   const f = sim.flight,
     u = f.input,
-    { pitch, roll, heading } = f.angles;
+    { roll, heading } = f.angles;
   write("hdg", compass(heading) + "°");
   el("ticks").style.transform = "translateX(" + -(180 + heading) * 1.8 + "px)";
-  write("angles", `P ${round(pitch)}°　R ${round(roll)}°`);
+  const bank = bankPointer(roll);
+  bankIndex.hidden = bank.angle === null;
+  leftBankLimit.hidden = bank.limit !== "left";
+  rightBankLimit.hidden = bank.limit !== "right";
+  if (bank.angle !== null)
+    bankIndex.style.setProperty("--bank-angle", bank.angle.toFixed(2) + "deg");
   write("status", f.contact ? "● ON GROUND" : "● AIRBORNE");
   write("trim-zero", "TRIM " + Math.round(trim * 100) + "%");
   write("percent", round(u.throttle * 100) + "%");

@@ -538,13 +538,29 @@ try {
     x: innerWidth / 2,
     y: innerHeight / 2,
   }));
+  const levelHorizon = await desktop
+    .locator('[data-pitch="0"]')
+    .evaluate((el) => parseFloat(el.style.top));
   await desktop.mouse.move(size.x, size.y + 70);
   await desktop.waitForFunction(
-    () =>
-      Number(
-        document.querySelector("#angles").textContent.match(/P (-?\d+)/)[1],
-      ) > 1,
+    (previous) =>
+      parseFloat(document.querySelector('[data-pitch="0"]').style.top) >
+      previous + 2,
+    levelHorizon,
   );
+  assert.equal(await desktop.locator("#angles").count(), 0);
+  assert.equal(await desktop.locator("#bank-scale span").count(), 9);
+  for (const [pitch, style] of [
+    [5, "solid"],
+    [-5, "dashed"],
+  ]) {
+    const arm = desktop.locator(`[data-pitch="${pitch}"] .pitch-arm`);
+    assert.equal(await arm.count(), 2);
+    assert.equal(
+      await arm.first().evaluate((el) => getComputedStyle(el).borderTopStyle),
+      style,
+    );
+  }
   await desktop.keyboard.down("Home");
   await desktop.waitForFunction(
     () => !document.querySelector("#power").textContent.includes("TRIM 0%"),
@@ -552,6 +568,12 @@ try {
   await desktop.keyboard.up("Home");
   await desktop.keyboard.press("m");
   await desktop.waitForSelector("#mouse-center", { state: "hidden" });
+  await desktop.keyboard.down("d");
+  await desktop.waitForFunction(
+    () => !document.querySelector("#bank-right-limit").hidden,
+  );
+  assert.equal(await desktop.locator("#bank-index").isVisible(), false);
+  await desktop.keyboard.up("d");
   await desktop.keyboard.press("Escape");
   await desktop.selectOption("#control-mode", "keyboard");
   await desktop.locator("#mouse-pitch").evaluate((e) => {
