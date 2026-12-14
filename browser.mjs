@@ -45,6 +45,8 @@ async function checkLayout(page, expectedRatio, showTouch = false) {
           [
             ["#left", "#stick"],
             ["#right", "#throttle"],
+            ["header nav", "#throttle"],
+            ["aside", "#throttle"],
             ["footer", "aside"],
           ].every(([a, b]) => {
             const first = document.querySelector(a).getBoundingClientRect();
@@ -139,6 +141,34 @@ try {
   await checkLayout(page, 1.6, true);
   await phoneMetrics(844, 390);
   await checkLayout(page, 1.6, true);
+  const throttle = page.locator("#throttle");
+  const thumb = page.locator("#rail em");
+  const lever = await throttle.boundingBox();
+  assert.equal(lever.width, 55);
+  assert.ok(Math.abs(lever.height - 234) < 1);
+  const idle = await thumb.boundingBox();
+  assert.equal(idle.width, 36);
+  assert.equal(idle.height, 14);
+  const viewportBeforeLever = await page.evaluate(() => [
+    visualViewport.scale,
+    scrollX,
+    scrollY,
+  ]);
+  for (let i = 0; i < 2; i++)
+    await page.touchscreen.tap(lever.x + 10, lever.y + 3);
+  await page.waitForFunction(
+    () => document.querySelector("#percent").textContent === "100%",
+  );
+  assert.ok(idle.y - (await thumb.boundingBox()).y > 170);
+  assert.deepEqual(
+    await page.evaluate(() => [visualViewport.scale, scrollX, scrollY]),
+    viewportBeforeLever,
+  );
+  await page.touchscreen.tap(lever.x + 10, lever.y + lever.height - 3);
+  await page.waitForFunction(
+    () => document.querySelector("#percent").textContent === "0%",
+  );
+
   const touchPoints = [];
   for (const id of ["stick", "throttle", "brake", "rudder"]) {
     const b = await page.locator("#" + id).boundingBox();

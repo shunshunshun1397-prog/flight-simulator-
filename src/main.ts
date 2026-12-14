@@ -22,6 +22,7 @@ const view = scene(playfield);
 let redraw = true;
 const cameraPrefs = viewSettings(playfield, () => {
   redraw = true;
+  scheduleResize();
 });
 const panel = instrumentPanel();
 let activeRunway: Runway = panel.runway;
@@ -113,6 +114,7 @@ function applyMode() {
   document.body.dataset.controls = controlMode;
   el("touch-settings").hidden = controlMode !== "touch";
   sizeStick();
+  sizeThrottle();
   el("mouse-settings").hidden = controlMode !== "mouse";
 }
 function saveControls() {
@@ -610,6 +612,23 @@ function hud() {
   knob("rail").top = 100 - 100 * u.throttle + "%";
   knob("rudder").left = 50 + 44 * u.yaw + "%";
 }
+function sizeThrottle() {
+  const throttle = el("throttle");
+  const bounds = throttle.getBoundingClientRect();
+  if (!bounds.width) return;
+  let top = playfield.getBoundingClientRect().top;
+  // The lever grows upward from its existing safe-area anchor. Only
+  // elements that share its horizontal space limit that extra travel.
+  for (const obstacle of [el("right"), document.querySelector("header nav")!]) {
+    const box = obstacle.getBoundingClientRect();
+    if (box.height && box.right > bounds.left && box.left < bounds.right)
+      top = Math.max(top, box.bottom + 8);
+  }
+  throttle.style.setProperty(
+    "--throttle-clearance",
+    Math.max(0, bounds.bottom - top) + "px",
+  );
+}
 function syncViewSize() {
   const viewport = window.visualViewport;
   // Keep the layout intact when the user zooms the settings for accessibility.
@@ -636,6 +655,7 @@ function syncViewSize() {
   }
 
   sizeStick();
+  sizeThrottle();
   // Use screen orientation for mobile. Browser bars can shrink the usable
   // height without changing the physical orientation of the phone.
   const portrait =
@@ -663,7 +683,13 @@ function scheduleResize() {
     });
 }
 const layoutObserver = new ResizeObserver(scheduleResize);
-for (const element of [playfield, el("left"), el("trim-controls")])
+for (const element of [
+  playfield,
+  el("left"),
+  el("right"),
+  el("trim-controls"),
+  document.querySelector("header nav")!,
+])
   layoutObserver.observe(element);
 addEventListener("resize", scheduleResize);
 addEventListener("orientationchange", scheduleResize);
