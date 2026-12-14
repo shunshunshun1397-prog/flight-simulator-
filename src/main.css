@@ -613,3 +613,237 @@ aside {
   display: grid;
   place-items: center;
 }
+
+#playfield section .tape {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 39px;
+  overflow: hidden;
+  margin: 0;
+  display: block;
+  background: #10202fde;
+  border: 1px solid #ffffff45;
+  border-radius: 5px;
+  pointer-events: none;
+}
+#speed-tape {
+  left: calc(100% + 3px);
+}
+#alt-tape {
+  right: calc(100% + 3px);
+}
+.tape span {
+  position: absolute;
+  right: 4px;
+  font: 9px monospace;
+  transform: translateY(-50%);
+  border-right: 3px solid currentColor;
+  padding-right: 2px;
+}
+.tape span[data-band="stall"] {
+  color: #ff9a78;
+}
+.tape span[data-band="flap"] {
+  color: white;
+}
+.tape span[data-band="fast"] {
+  color: #ff7768;
+}
+.tape .tape-band {
+  position: absolute;
+  right: 0;
+  width: 3px;
+  background: #edf7ec;
+}
+.tape .stall-band {
+  right: 3px;
+  background: #ff865d;
+}
+.tape .fast-band {
+  background: #ff4a44;
+}
+#left[data-overspeed="true"] strong {
+  color: #ff8a74;
+}
+#right[data-low="true"] #agl {
+  color: var(--gold);
+}
+#trk-mark,
+#rwy-mark {
+  position: absolute;
+  z-index: 2;
+  transform: translateX(-50%);
+  font-size: 9px;
+}
+#trk-mark {
+  top: 0;
+  color: #7ffad0;
+}
+#rwy-mark {
+  bottom: 0;
+  color: #ffbde7;
+}
+#attitude {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 136px;
+  height: 86px;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  pointer-events: none;
+}
+#pitch-scale {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+#pitch-scale span {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-top: 1px solid #fffd;
+  width: 54px;
+  text-align: right;
+  color: white;
+  font: 8px monospace;
+}
+#pitch-scale span[data-zero] {
+  width: 134px;
+  border-top: 2px solid white;
+}
+#bank-scale {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  display: flex;
+  justify-content: space-around;
+  font: 9px monospace;
+  color: #fff;
+}
+#bank-index {
+  position: absolute;
+  top: 10px;
+  left: calc(50% - 4px);
+  width: 8px;
+  color: var(--gold);
+  font-size: 8px;
+  transform-origin: center 33px;
+}
+#fpv {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: #7ffad0;
+  pointer-events: none;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #123;
+}
+#approach-display {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 46px);
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  font: 10px monospace;
+  color: #fff;
+  text-shadow: 0 1px 3px #021;
+}
+#runway-info {
+  white-space: nowrap;
+}
+#ils {
+  position: relative;
+  margin: 3px auto;
+  width: 110px;
+}
+.deviation {
+  position: relative;
+  background: radial-gradient(circle, #fff 1px, transparent 2px) 0 50%/25% 100%;
+}
+#loc-scale {
+  height: 9px;
+  margin: 1px 12px;
+}
+#gs-scale {
+  position: absolute;
+  right: -28px;
+  bottom: 0;
+  width: 9px;
+  height: 42px;
+  background-size: 100% 25%;
+}
+.deviation i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 0;
+  background: #fcaeff;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+#papi {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  margin: 2px;
+}
+#papi i {
+  width: 7px;
+  height: 7px;
+  border: 1px solid #142436;
+  background: #ec3e38;
+  border-radius: 50%;
+}
+#papi i.white {
+  background: #fff;
+}
+#playfield[data-detail="false"]
+  :is(.details, .tape, #approach-display, #attitude, #fpv) {
+  display: none;
+}
+@media (max-height: 340px) {
+  #attitude {
+    height: 66px;
+  }
+  #approach-display {
+    top: calc(50% + 32px);
+    font-size: 9px;
+  }
+  #runway-info {
+    white-space: normal;
+    max-width: 155px;
+  }
+}
+@media (max-height: 340px) {
+  body[data-controls="touch"] #approach-display {
+    top: calc(var(--top) + 42px);
+  }
+}
+#warning {
+  z-index: 2;
+}
+#instrument-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#bank-index {
+  text-shadow: 0 1px 2px #123;
+}
+#playfield[data-detail="false"] :is(#trk-mark, #rwy-mark) {
+  display: none;
+}
+.tape-current {
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 1px 2px;
+  border: 1px solid var(--gold);
+  border-radius: 3px;
+  background: #122638;
+  color: var(--gold);
+  font: 700 10px monospace;
+}

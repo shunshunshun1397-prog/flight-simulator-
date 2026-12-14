@@ -167,6 +167,14 @@ try {
 
   async function checkRapidTaps() {
     const initial = await viewport();
+    const field = await page.locator("#playfield").boundingBox();
+    for (const y of [0.26, 0.5, 0.82]) {
+      const pt = {
+        x: field.x + field.width * 0.5,
+        y: field.y + field.height * y,
+      };
+      for (let i = 0; i < 4; i++) await page.touchscreen.tap(pt.x, pt.y);
+    }
     const target = await page.locator("#left").boundingBox();
     for (let i = 0; i < 2; i++)
       await page.touchscreen.tap(target.x + 5, target.y + 5);
@@ -184,6 +192,18 @@ try {
     );
     assert.deepEqual(await viewport(), initial);
     await page.evaluate(() => {
+      for (const target of [
+        document.body,
+        document.querySelector("canvas"),
+        document.querySelector("#left"),
+      ]) {
+        const start = new TouchEvent("touchstart", {
+          bubbles: true,
+          cancelable: true,
+        });
+        if (target.dispatchEvent(start))
+          throw Error("Scenery touchstart was not cancelled");
+      }
       const selectors = [
         "canvas",
         "#left",
@@ -345,7 +365,7 @@ try {
   await page.tap("#menu");
   await page.getByText("着陸練習", { exact: true }).tap();
   await page.waitForFunction(
-    () => document.querySelector("#ias").textContent === "70",
+    () => document.querySelector("#tas").textContent === "70",
   );
   await page.screenshot({ path: "/tmp/landing.png" });
   await page.tap("#flap-down");
@@ -378,6 +398,39 @@ try {
   await page.getByText("離陸練習", { exact: true }).tap();
   await page.tap("#restart");
   await checkRapidTaps();
+
+  await page.tap("#menu");
+  await page.selectOption("#runway", "27");
+  await page.selectOption("#approach", "high");
+  await page.getByText("着陸練習", { exact: true }).tap();
+  await page.waitForFunction(() => {
+    const text = document.querySelector("#runway-info").textContent;
+    return (
+      text.includes("RWY 27") &&
+      document.querySelector("#hdg").textContent === "270°" &&
+      document.querySelector("#papi").querySelectorAll(".white").length === 4 &&
+      document.querySelector("#ils-status").textContent.includes("LOC")
+    );
+  });
+  assert.equal(await page.locator("#fpv").isVisible(), true);
+  await page.tap("#menu");
+  const allowed = await page
+    .locator("dialog")
+    .evaluate((node) =>
+      node.dispatchEvent(
+        new TouchEvent("touchmove", { bubbles: true, cancelable: true }),
+      ),
+    );
+  assert.equal(allowed, true);
+  await page.getByLabel("飛行経路マーカー", { exact: true }).uncheck();
+  await page.reload();
+  await page.tap("#menu");
+  assert.equal(
+    await page.getByLabel("飛行経路マーカー", { exact: true }).isChecked(),
+    false,
+  );
+  assert.equal(await page.locator("#runway").inputValue(), "27");
+  await page.close();
 
   const desktop = await browser.newPage({
     viewport: { width: 1280, height: 720 },

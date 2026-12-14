@@ -1,5 +1,7 @@
 import * as T from "three";
 import { airport as r } from "./config";
+import { projectVelocity } from "./instruments";
+import { papiPositions, papiSignal, type Runway } from "./navigation";
 import { aircraft } from "./model";
 import type { Flight } from "./physics";
 function texture(
@@ -197,6 +199,29 @@ export function scene(playfield: HTMLElement) {
   );
   locator.renderOrder = 5;
   world.add(locator);
+  const fpv = playfield.querySelector<HTMLElement>("#fpv")!;
+  const papi = (["09", "27"] as const).map((id) => ({
+    id,
+    points: new T.Points(
+      new T.BufferGeometry()
+        .setFromPoints(
+          papiPositions(id).map((p) => new T.Vector3(p.x, p.y, p.z)),
+        )
+        .setAttribute(
+          "color",
+          new T.Float32BufferAttribute(new Float32Array(12), 3),
+        ),
+      new T.PointsMaterial({
+        size: 3,
+        sizeAttenuation: false,
+        vertexColors: true,
+        fog: false,
+      }),
+    ),
+  }));
+  for (const { points } of papi) world.add(points);
+  let runway: Runway = "09",
+    showFpv = true;
   let chase = true,
     reset = true,
     renderHeight = 1;
@@ -207,6 +232,11 @@ export function scene(playfield: HTMLElement) {
       cam.updateProjectionMatrix();
       // CSS owns the display size. The DPR affects only the drawing buffer.
       renderer.setDrawingBufferSize(width, height, pixelRatio);
+    },
+    eye: cam.position,
+    setInstruments(id: Runway, fpvEnabled: boolean) {
+      runway = id;
+      showFpv = fpvEnabled;
     },
     toggle() {
       chase = !chase;
@@ -248,6 +278,22 @@ export function scene(playfield: HTMLElement) {
       locator.scale.set(size, size / 2, 1);
       locator.position.set(0, size * 0.36, -1000);
       if (chase) cam.rotateX(-0.068);
+      cam.updateMatrixWorld();
+      const marker = showFpv ? projectVelocity(f.vel, cam) : null;
+      fpv.hidden = !marker;
+      if (marker) {
+        fpv.style.left = marker.x.toFixed(2) + "%";
+        fpv.style.top = marker.y.toFixed(2) + "%";
+      }
+      for (const { id, points } of papi) {
+        const lamps = id === runway ? papiSignal(cam.position, id) : null;
+        points.visible = !!lamps;
+        if (!lamps) continue;
+        const colors = points.geometry.attributes.color;
+        for (const [i, white] of lamps.entries())
+          colors.setXYZ(i, 1, white ? 1 : 0.035, white ? 1 : 0.02);
+        colors.needsUpdate = true;
+      }
       renderer.render(world, cam);
     },
   };

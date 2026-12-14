@@ -22,7 +22,8 @@
         </button>
         <div id="heading">
           <div id="ticks"></div>
-          <b id="hdg"></b>
+          <b id="hdg"></b><span id="trk-mark" aria-hidden="true">▼</span
+          ><span id="rwy-mark" aria-hidden="true">◆</span>
         </div>
         <nav>
           <button id="camera" aria-label="視点切替">
@@ -43,17 +44,40 @@
         </nav>
       </header>
       <section id="left">
-        <label>AIRSPEED</label><strong id="ias"></strong> KT
+        <label>IAS · KT</label>
+        <div id="speed-tape" class="tape" aria-hidden="true"></div>
+        <strong id="ias"></strong> KT
         <div>GS <b id="gs"></b></div>
+        <div class="details">TAS <b id="tas"></b></div>
         <div>AOA <b id="aoa"></b></div>
       </section>
       <section id="right">
-        <label>ALTITUDE</label><strong id="alt"></strong> FT
+        <label>MSL · FT</label>
+        <div id="alt-tape" class="tape" aria-hidden="true"></div>
+        <strong id="alt"></strong> FT
         <div>AGL <b id="agl"></b></div>
-        <div>FPM <b id="vs"></b></div>
+        <div>V/S <b id="vs"></b></div>
+        <div class="details">TRK <b id="track"></b></div>
       </section>
+      <div id="attitude" aria-label="人工水平儀">
+        <div id="pitch-scale"></div>
+        <div id="bank-scale">
+          <span>60</span><span>30</span><span>0</span><span>30</span
+          ><span>60</span>
+        </div>
+        <div id="bank-index">▲</div>
+      </div>
+      <div id="fpv" hidden aria-label="対地飛行経路">—○—</div>
+      <div id="approach-display">
+        <div id="runway-info"></div>
+        <div id="ils" aria-label="ILS">
+          <span id="ils-status"></span>
+          <div id="loc-scale" class="deviation"><i id="loc-needle"></i></div>
+          <div id="gs-scale" class="deviation"><i id="gs-needle"></i></div>
+        </div>
+        <div id="papi" aria-label="PAPI"><i></i><i></i><i></i><i></i></div>
+      </div>
       <div id="reticle">
-        <div id="horizon"></div>
         <svg width="104" height="30">
           <path
             d="M1 14h32l7 7m24 0 7-7h32"
@@ -103,6 +127,30 @@
         <button>離陸練習</button><button>着陸練習</button
         ><button>自由飛行</button>
       </div>
+      <fieldset id="nav-settings">
+        <legend>着陸練習・航空計器</legend>
+        <label
+          >滑走路
+          <select id="runway">
+            <option>09</option>
+            <option>27</option>
+          </select></label
+        >
+        <label
+          >開始条件
+          <select id="approach">
+            <option value="standard">標準進入</option>
+            <option value="high">高すぎる進入</option>
+            <option value="low">低すぎる進入</option>
+            <option value="left">左へずれた進入</option>
+            <option value="right">右へずれた進入</option>
+          </select></label
+        >
+        <p>
+          滑走路・開始条件は「着陸練習」またはリスタートで適用されます。方位は真方位です。
+        </p>
+        <div id="instrument-options"></div>
+      </fieldset>
       <label
         >操作モード<select id="control-mode">
           <option value="touch">タッチ操作</option>
