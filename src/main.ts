@@ -302,50 +302,46 @@ document.addEventListener("visibilitychange", () => {
   last = performance.now();
 });
 addEventListener("blur", clear);
-// Safari's legacy gesture events supplement touch-action. Cancel movement
-// without cancelling touchstart, which would suppress native button clicks.
+// The settings dialog sits outside the playfield and keeps native scrolling.
 function preventPlayGesture(event: Event) {
   if (!dialog.open && event.cancelable) event.preventDefault();
 }
-for (const type of [
-  "touchmove",
-  "gesturestart",
-  "gesturechange",
-  "gestureend",
-  "contextmenu",
-]) {
-  document.addEventListener(type, preventPlayGesture, { passive: false });
+const gestureOptions = { capture: true, passive: false };
+for (const type of ["touchmove", "contextmenu"]) {
+  playfield.addEventListener(type, preventPlayGesture, gestureOptions);
 }
-let lastPlayTap: Touch | undefined;
-let lastPlayTapAt = 0;
-document.addEventListener(
+// Safari may target the document for proprietary gesture events.
+for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+  document.addEventListener(type, preventPlayGesture, gestureOptions);
+}
+
+let lastPlayTap: { x: number; y: number; time: number } | undefined;
+dialog.addEventListener("close", () => {
+  lastPlayTap = undefined;
+});
+playfield.addEventListener(
   "touchend",
   (event) => {
-    if (
-      dialog.open ||
-      event.touches.length ||
-      event.changedTouches.length !== 1
-    )
-      return;
-    if (event.target instanceof Element && event.target.closest("button"))
-      return;
+    if (dialog.open) return;
     const tap = event.changedTouches[0];
-    if (
+    const single =
+      tap && event.touches.length === 0 && event.changedTouches.length === 1;
+    const repeated =
+      single &&
       lastPlayTap &&
-      event.timeStamp - lastPlayTapAt < 320 &&
-      Math.hypot(
-        tap.clientX - lastPlayTap.clientX,
-        tap.clientY - lastPlayTap.clientY,
-      ) < 32
-    ) {
-      preventPlayGesture(event);
-      lastPlayTap = undefined;
-    } else {
-      lastPlayTap = tap;
-      lastPlayTapAt = event.timeStamp;
-    }
+      event.timeStamp - lastPlayTap.time < 400 &&
+      Math.hypot(tap.clientX - lastPlayTap.x, tap.clientY - lastPlayTap.y) < 44;
+
+    // Flight controls already act on Pointer Events. Only an isolated header
+    // tap needs Safari to synthesize a click for the existing menu/view actions.
+    const headerButton =
+      event.target instanceof Element && event.target.closest("header button");
+    if (!headerButton || !single || repeated) preventPlayGesture(event);
+    lastPlayTap = single
+      ? { x: tap.clientX, y: tap.clientY, time: event.timeStamp }
+      : undefined;
   },
-  { passive: false },
+  gestureOptions,
 );
 function drag(id: string, move: (e: PointerEvent) => void, end: () => void) {
   const pad = el(id);

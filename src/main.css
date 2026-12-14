@@ -13,9 +13,6 @@ body {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-#playfield button {
-  touch-action: manipulation;
-}
 dialog {
   overscroll-behavior: contain;
 }

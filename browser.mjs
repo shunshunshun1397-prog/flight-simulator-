@@ -165,6 +165,55 @@ try {
   );
   assert.deepEqual(await viewport(), beforeGestures);
 
+  async function checkRapidTaps() {
+    const initial = await viewport();
+    const target = await page.locator("#left").boundingBox();
+    for (let i = 0; i < 2; i++)
+      await page.touchscreen.tap(target.x + 5, target.y + 5);
+    const tapTwice = async (selector) => {
+      const b = await page.locator(selector).boundingBox();
+      for (let i = 0; i < 2; i++)
+        await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    };
+    await tapTwice("#trim-up");
+    await tapTwice("#flap-down");
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#trim-zero").textContent === "TRIM 2%" &&
+        document.querySelector("#flap-angle").textContent === "20°",
+    );
+    assert.deepEqual(await viewport(), initial);
+    await page.evaluate(() => {
+      const selectors = [
+        "canvas",
+        "#left",
+        "#trim-up",
+        "#flap-down",
+        "#stick",
+        "#throttle",
+      ];
+      for (const selector of selectors) {
+        const target = document.querySelector(selector);
+        if (getComputedStyle(target).touchAction !== "none")
+          throw Error("Unexpected touch-action for " + selector);
+        const event = new TouchEvent("touchend", {
+          bubbles: true,
+          cancelable: true,
+        });
+        if (target.dispatchEvent(event))
+          throw Error("Uncancelled touchend for " + selector);
+      }
+      for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+        if (
+          document.dispatchEvent(
+            new Event(type, { bubbles: true, cancelable: true }),
+          )
+        )
+          throw Error("Uncancelled " + type);
+      }
+    });
+  }
+
   let nextTouchId = 10;
   async function simultaneous(order) {
     await page.waitForFunction(
@@ -216,6 +265,29 @@ try {
         );
         throw error;
       });
+    const heldViewport = await viewport();
+    await page.evaluate(() => {
+      const button = document.querySelector("#trim-up");
+      for (const pointerId of [101, 102]) {
+        button.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            pointerId,
+            pointerType: "touch",
+            button: 0,
+            bubbles: true,
+          }),
+        );
+        const end = new TouchEvent("touchend", {
+          bubbles: true,
+          cancelable: true,
+        });
+        if (button.dispatchEvent(end)) throw Error("Uncancelled trim gesture");
+      }
+    });
+    await page.waitForFunction(
+      () => document.querySelector("#trim-zero").textContent === "TRIM 3%",
+    );
+    assert.deepEqual(await viewport(), heldViewport);
     for (const id of order) {
       await page.evaluate((id) => {
         document.getElementById(id).dispatchEvent(
@@ -237,7 +309,7 @@ try {
     await page.waitForFunction(
       () => document.querySelector("#stick em").style.left === "50%",
     );
-    assert.equal(await page.locator("#trim-zero").textContent(), "TRIM 1%");
+    assert.equal(await page.locator("#trim-zero").textContent(), "TRIM 3%");
     assert.equal(await page.locator("#flap-angle").textContent(), "10°");
     await page.tap("#trim-zero");
     await page.tap("#flap-up");
@@ -301,6 +373,11 @@ try {
     (previous) => document.querySelector("#alt").textContent !== previous,
     pausedAltitude,
   );
+
+  await page.tap("#menu");
+  await page.getByText("離陸練習", { exact: true }).tap();
+  await page.tap("#restart");
+  await checkRapidTaps();
 
   const desktop = await browser.newPage({
     viewport: { width: 1280, height: 720 },
