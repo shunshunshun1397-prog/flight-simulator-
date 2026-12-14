@@ -18,6 +18,7 @@ export function keyboardAxis(current: number, target: number, dt: number) {
 }
 
 export const touchDefaults = {
+  "touch-size": 100,
   "touch-pitch": 60,
   "touch-roll": 60,
   "touch-expo": 2,

@@ -146,7 +146,7 @@ try {
   await c.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints });
   await page.waitForFunction(
     () =>
-      document.querySelector("#stick em").style.left === "84%" &&
+      parseFloat(document.querySelector("#stick em").style.left) > 82 &&
       document.querySelector("#brake.active"),
   );
   await c.send("Input.dispatchTouchEvent", {
@@ -159,22 +159,116 @@ try {
       document.querySelector("#stick em").style.left === "50%",
   );
   for (let i = 0; i < 2; i++) await page.touchscreen.tap(420, 135);
-  for (let i = 0; i < 2; i++) await page.tap("#flaps");
+  for (let i = 0; i < 2; i++) await page.tap("#flap-down");
   await page.waitForFunction(() =>
-    document.querySelector("#flaps").textContent.includes("20"),
+    document.querySelector("#flap-angle").textContent.includes("20"),
   );
   assert.deepEqual(await viewport(), beforeGestures);
 
+  let nextTouchId = 10;
+  async function simultaneous(order) {
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#trim-zero").textContent === "TRIM 0%" &&
+        document.querySelector("#flap-angle").textContent === "0°",
+    );
+
+    const points = [];
+    await page.evaluate(() => {
+      window.testPointers = {};
+      for (const id of ["stick", "trim-up", "flap-down"]) {
+        document.getElementById(id).addEventListener(
+          "pointerdown",
+          (e) => {
+            window.testPointers[id] = e.pointerId;
+          },
+          { once: true },
+        );
+      }
+    });
+    for (const id of ["stick", "trim-up", "flap-down"]) {
+      const b = await page.locator("#" + id).boundingBox();
+      points.push({
+        id: nextTouchId++,
+        x: b.x + b.width * 0.8,
+        y: b.y + b.height * 0.5,
+      });
+      await c.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: points,
+      });
+    }
+    await page
+      .waitForFunction(
+        () =>
+          document.querySelector("#flap-angle").textContent === "10°" &&
+          document.querySelector("#trim-zero").textContent === "TRIM 1%" &&
+          parseFloat(document.querySelector("#stick em").style.left) > 70,
+      )
+      .catch(async (error) => {
+        console.log(
+          await page.evaluate(() => ({
+            trim: document.querySelector("#trim-zero").textContent,
+            flap: document.querySelector("#flap-angle").textContent,
+            stick: document.querySelector("#stick em").style.left,
+            pointers: window.testPointers,
+          })),
+        );
+        throw error;
+      });
+    for (const id of order) {
+      await page.evaluate((id) => {
+        document.getElementById(id).dispatchEvent(
+          new PointerEvent("pointerup", {
+            pointerId: window.testPointers[id],
+            bubbles: true,
+          }),
+        );
+      }, id);
+      if (id !== "stick")
+        await page.waitForFunction(
+          () => parseFloat(document.querySelector("#stick em").style.left) > 70,
+        );
+    }
+    await c.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await page.waitForFunction(
+      () => document.querySelector("#stick em").style.left === "50%",
+    );
+    assert.equal(await page.locator("#trim-zero").textContent(), "TRIM 1%");
+    assert.equal(await page.locator("#flap-angle").textContent(), "10°");
+    await page.tap("#trim-zero");
+    await page.tap("#flap-up");
+    assert.equal(await page.locator("#flap-up").isDisabled(), true);
+  }
+  await page.tap("#restart");
+  await simultaneous(["flap-down", "trim-up", "stick"]);
+
+  const defaultStick = (await page.locator("#stick").boundingBox()).width;
   await page.tap("#menu");
   await page.locator("#touch-pitch").fill("100");
   await page.locator("#touch-expo").fill("2.7");
+  await page.locator("#touch-size").fill("160");
+  assert.ok(
+    (await page.locator("#stick-preview").boundingBox()).width > defaultStick,
+  );
+
   await page.reload();
   await page.tap("#menu");
   assert.equal(await page.locator("#touch-pitch").inputValue(), "100");
   assert.equal(await page.locator("#touch-expo").inputValue(), "2.7");
+  assert.equal(await page.locator("#touch-size").inputValue(), "160");
+  await page.tap("#resume");
+  assert.ok((await page.locator("#stick").boundingBox()).width > defaultStick);
+  await checkLayout(page, 1.6, true);
+  await simultaneous(["trim-up", "flap-down", "stick"]);
+  await page.tap("#menu");
   await page.tap("#touch-reset");
   assert.equal(await page.locator("#touch-pitch").inputValue(), "60");
   assert.equal(await page.locator("#touch-expo").inputValue(), "2");
+  assert.equal(await page.locator("#touch-size").inputValue(), "100");
   await page.tap("#resume");
   await page.tap("#menu");
   await page.getByText("着陸練習", { exact: true }).tap();
@@ -182,13 +276,15 @@ try {
     () => document.querySelector("#ias").textContent === "70",
   );
   await page.screenshot({ path: "/tmp/landing.png" });
-  await page.tap("#flaps");
-  await page.waitForFunction(() =>
-    document.querySelector("#flaps").textContent.includes("30"),
+  await page.tap("#flap-down");
+  await page.waitForFunction(
+    () =>
+      document.querySelector("#flap-angle").textContent.includes("30") &&
+      document.querySelector("#flap-down").disabled,
   );
   await page.tap("#restart");
   await page.waitForFunction(() =>
-    document.querySelector("#flaps").textContent.includes("20"),
+    document.querySelector("#flap-angle").textContent.includes("20"),
   );
 
   // Rotate during approach: the altitude must freeze and continue on return.

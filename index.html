@@ -79,8 +79,13 @@
         ><span id="power"></span><span id="mouse-status"></span>
       </footer>
       <aside>
-        <button id="flaps"></button><button id="brake">BRAKE</button>
-        <div id="rudder">◀ RUD　　　 ▶<em></em></div>
+        <div id="flap-controls">
+          <button id="flap-up" aria-label="フラップ収納" disabled>▲</button>
+          <output id="flap-angle" aria-label="フラップ角度">0°</output>
+          <button id="flap-down" aria-label="フラップ展開">▼</button>
+        </div>
+        <button id="brake">BRAKE</button>
+        <div id="rudder">RUD<em></em></div>
       </aside>
       <div id="throttle">
         <label>THR</label><b id="percent"></b>
@@ -189,6 +194,19 @@
             step="1"
             value="5"
         /></label>
+        <label
+          >スティックサイズ
+          <output for="touch-size" id="touch-size-value"></output>
+          <input
+            id="touch-size"
+            type="range"
+            min="60"
+            max="160"
+            step="5"
+            value="100"
+          />
+        </label>
+        <div id="stick-preview" aria-hidden="true"><em></em></div>
         <button id="touch-reset" type="button">初期設定に戻す</button>
       </fieldset>
       <label
