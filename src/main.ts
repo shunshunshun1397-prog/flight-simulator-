@@ -673,6 +673,10 @@ function syncViewSize() {
 
   sizeStick();
   sizeThrottle();
+  const statusHeight = document
+    .querySelector("footer")!
+    .getBoundingClientRect().height;
+  playfield.style.setProperty("--status-height", statusHeight + "px");
   // Use screen orientation for mobile. Browser bars can shrink the usable
   // height without changing the physical orientation of the phone.
   const portrait =
@@ -706,6 +710,7 @@ for (const element of [
   el("right"),
   el("trim-controls"),
   document.querySelector("header nav")!,
+  document.querySelector("footer")!,
 ])
   layoutObserver.observe(element);
 addEventListener("resize", scheduleResize);

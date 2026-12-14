@@ -770,10 +770,10 @@ aside {
 #attitude {
   position: absolute;
   inset: 0;
-  clip-path: inset(24% 33% 34% 33%);
+  clip-path: inset(24% 33% 39% 33%);
 }
 #playfield[data-view="COCKPIT"] #attitude {
-  clip-path: inset(26% 37% 36% 37%);
+  clip-path: inset(26% 37% 39% 37%);
 }
 #pitch-scale {
   position: absolute;
@@ -937,7 +937,7 @@ aside {
 #bank {
   --bank-radius: 10.6em;
   position: absolute;
-  bottom: calc(var(--bottom) + 1.85em);
+  bottom: calc(var(--bottom) + var(--status-height, 1.4em) + 0.4em);
   left: 50%;
   width: 17em;
   height: 4.25em;
@@ -1069,8 +1069,11 @@ aside {
   #playfield #runway-info {
     font-size: 0.69em;
   }
-  #playfield #bank {
-    bottom: calc(var(--bottom) + 1.55em);
+  #playfield #attitude {
+    clip-path: inset(24% 33% 43% 33%);
+  }
+  #playfield[data-view="COCKPIT"] #attitude {
+    clip-path: inset(26% 37% 43% 37%);
   }
 }
 @media (max-height: 350px) {
