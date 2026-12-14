@@ -397,3 +397,46 @@ dialog button {
     font-size: 25vw;
   }
 }
+
+body:not([data-controls="touch"]) :is(#stick, #throttle, aside),
+body[data-controls="touch"] #power,
+[hidden] {
+  display: none !important;
+}
+#mouse-center,
+#mouse-position {
+  position: fixed;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+#mouse-center {
+  top: 50%;
+  left: 50%;
+  width: 31px;
+  height: 31px;
+  border: 1px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 3px #142436;
+}
+#mouse-position {
+  width: 10px;
+  height: 10px;
+  border: 2px solid #17293c;
+  background: var(--gold);
+  border-radius: 50%;
+}
+dialog {
+  overflow: auto;
+}
+dialog fieldset {
+  border: var(--edge);
+}
+#mouse-status:empty {
+  display: none;
+}
+@media (max-width: 650px) {
+  body[data-controls="touch"] #fullscreen {
+    display: none;
+  }
+}

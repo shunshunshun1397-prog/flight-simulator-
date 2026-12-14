@@ -1,6 +1,7 @@
 import "./main.css";
 import { Simulation, type Mode } from "./physics";
 import { airport, kt, deg, plane } from "./config";
+import { clamp, keyboardAxis, mouseAxis, type ControlMode } from "./pilot";
 import { scene } from "./scene";
 const sim = new Simulation(),
   view = scene();
@@ -9,8 +10,52 @@ const write = (id: string, value: string | number) => {
   const e = el(id);
   if (e.textContent !== String(value)) e.textContent = String(value);
 };
-const clamp = (x: number, min = -1, max = 1) => Math.max(min, Math.min(max, x));
 const dialog = document.querySelector("dialog")!;
+const modeSelect = el("control-mode") as HTMLSelectElement;
+const invert = el("invert-pitch") as HTMLInputElement;
+const prefsKey = "flight-deck-controls";
+const tuning = ["gain", "mouse-pitch", "mouse-roll"] as const;
+let controlMode: ControlMode = matchMedia("(pointer: coarse)").matches
+  ? "touch"
+  : "mouse";
+try {
+  const saved = JSON.parse(localStorage.getItem(prefsKey) ?? "{}");
+  if (["touch", "mouse", "keyboard"].includes(saved.mode))
+    controlMode = saved.mode;
+  for (const id of tuning) {
+    if (typeof saved[id] === "number")
+      (el(id) as HTMLInputElement).value = String(saved[id]);
+  }
+  invert.checked = saved.inverted === true;
+} catch {
+  // The simulator also works when storage is unavailable.
+}
+let mouseEnabled = false;
+let mouseX = 0,
+  mouseY = 0,
+  keyPitch = 0,
+  keyRoll = 0,
+  keyYaw = 0,
+  trim = 0;
+const flightKeys = new Set([
+  "KeyW",
+  "KeyS",
+  "KeyA",
+  "KeyD",
+  "KeyQ",
+  "KeyE",
+  "ShiftLeft",
+  "ShiftRight",
+  "ControlLeft",
+  "ControlRight",
+  "KeyB",
+  "KeyF",
+  "KeyR",
+  "KeyC",
+  "KeyM",
+  "Home",
+  "End",
+]);
 const keys = new Set<string>();
 let x = 0,
   y = 0,
@@ -22,10 +67,36 @@ function clear() {
   keys.clear();
   x = y = rudder = 0;
   brake = false;
+  mouseX = mouseY = keyPitch = keyRoll = keyYaw = 0;
+  const u = input();
+  u.pitch = u.roll = u.yaw = 0;
+  u.brake = false;
+}
+function applyMode() {
+  clear();
+  mouseEnabled = false;
+  modeSelect.value = controlMode;
+  document.body.dataset.controls = controlMode;
+  el("mouse-settings").hidden = controlMode !== "mouse";
+}
+function saveControls() {
+  try {
+    localStorage.setItem(
+      prefsKey,
+      JSON.stringify({
+        mode: controlMode,
+        inverted: invert.checked,
+        ...Object.fromEntries(tuning.map((id) => [id, value(id)])),
+      }),
+    );
+  } catch {
+    // Storage can be disabled by browser settings.
+  }
 }
 function reset(mode: Mode) {
   clear();
   sim.reset(mode);
+  trim = 0;
   view.reset();
   dialog.close();
   last = performance.now();
@@ -45,7 +116,7 @@ function pause() {
       ? "地面に衝突しました。モードを選んで再開してください。"
       : t
         ? `接地  ${t.wheel === 2 ? "前脚" : "主脚"}　GS ${Math.round(t.speed / kt)} kt　降下 ${t.sink.toFixed(2)} m/s　ピッチ ${t.pitch.toFixed(1)}°　ロール ${t.roll.toFixed(1)}°　中心線から ${Math.abs(t.offset).toFixed(1)} m　端から ${Math.round(t.distance)} m`
-        : "横画面推奨　左スティックを下に引くと機首が上がります。",
+        : "",
   );
   dialog.showModal();
 }
@@ -67,6 +138,50 @@ el("hz").onchange = () => {
   sim.hz = value("hz");
   sim.remainder = 0;
 };
+applyMode();
+modeSelect.onchange = () => {
+  controlMode = modeSelect.value as ControlMode;
+  applyMode();
+  saveControls();
+};
+invert.onchange = saveControls;
+for (const id of tuning) el(id).onchange = saveControls;
+const fullscreen = el("fullscreen");
+fullscreen.hidden = !document.fullscreenEnabled;
+fullscreen.onclick = async () => {
+  clear();
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    fullscreen.title = "このブラウザでは全画面表示に切り替えられません";
+  }
+};
+document.addEventListener("fullscreenchange", () => {
+  clear();
+  fullscreen.setAttribute("aria-pressed", String(!!document.fullscreenElement));
+});
+addEventListener("pointermove", (e) => {
+  if (
+    e.pointerType !== "mouse" ||
+    !mouseEnabled ||
+    dialog.open ||
+    document.hidden ||
+    !document.hasFocus()
+  )
+    return;
+  if (e.target instanceof Element && e.target.closest("button, dialog")) {
+    mouseX = mouseY = 0;
+    return;
+  }
+  const radius = innerHeight * 0.37;
+  mouseX = clamp((e.clientX - innerWidth / 2) / radius);
+  mouseY = clamp((e.clientY - innerHeight / 2) / radius);
+});
+document.documentElement.addEventListener("pointerleave", () => {
+  mouseX = mouseY = 0;
+});
+dialog.addEventListener("close", clear);
 addEventListener("keydown", (e) => {
   if (dialog.open) return;
   if (e.key === "Escape") {
@@ -74,9 +189,21 @@ addEventListener("keydown", (e) => {
     pause();
     return;
   }
+  if (controlMode === "touch" || !flightKeys.has(e.code)) return;
+  // Let browser and OS shortcuts such as Ctrl+W and Cmd+R pass through.
+  if (e.metaKey || e.altKey || (e.ctrlKey && !e.code.startsWith("Control"))) {
+    keys.clear();
+    return;
+  }
+  e.preventDefault();
   if (e.repeat) return;
+  if (e.code === "KeyM" && controlMode === "mouse") {
+    mouseEnabled = !mouseEnabled;
+    mouseX = mouseY = 0;
+  }
   keys.add(e.code);
-  if (e.code === "KeyF") input().flap = Math.min(3, input().flap + 1);
+  if (e.code === "KeyF")
+    input().flap = Math.min(plane.flaps.length - 1, input().flap + 1);
   if (e.code === "KeyR") input().flap = Math.max(0, input().flap - 1);
   if (e.code === "KeyC") view.toggle();
 });
@@ -91,13 +218,14 @@ function drag(id: string, move: (e: PointerEvent) => void, end: () => void) {
   const pad = el(id);
   let owner: number | null = null;
   pad.onpointerdown = (e) => {
-    if (owner !== null) return;
+    if (owner !== null || controlMode !== "touch" || dialog.open) return;
     owner = e.pointerId;
     pad.setPointerCapture(owner);
     move(e);
   };
   pad.onpointermove = (e) => {
-    if (owner === e.pointerId) move(e);
+    if (owner === e.pointerId && controlMode === "touch" && !dialog.open)
+      move(e);
   };
   pad.onlostpointercapture =
     pad.onpointercancel =
@@ -145,9 +273,21 @@ const held = (key: string) => +keys.has("Key" + key);
 function update(dt: number) {
   const u = input(),
     gain = value("gain");
-  u.pitch = clamp(gain * (y + 0.65 * (held("S") - held("W"))));
-  u.roll = clamp(gain * (x + 0.68 * (held("D") - held("A"))));
-  u.yaw = clamp(rudder + 0.65 * (held("E") - held("Q")));
+  keyPitch = keyboardAxis(keyPitch, 0.65 * (held("S") - held("W")), dt);
+  keyRoll = keyboardAxis(keyRoll, 0.68 * (held("D") - held("A")), dt);
+  keyYaw = keyboardAxis(keyYaw, 0.65 * (held("E") - held("Q")), dt);
+  trim = clamp(
+    trim + dt * 0.12 * (Number(keys.has("Home")) - Number(keys.has("End"))),
+    -0.35,
+    0.35,
+  );
+  const pitch = mouseEnabled
+    ? mouseAxis(mouseY, value("mouse-pitch")) * (invert.checked ? -1 : 1)
+    : 0;
+  const roll = mouseEnabled ? mouseAxis(mouseX, value("mouse-roll")) : 0;
+  u.pitch = clamp(gain * (y + keyPitch) + pitch + trim);
+  u.roll = clamp(gain * (x + keyRoll) + roll);
+  u.yaw = clamp(rudder + keyYaw);
   u.brake = brake || !!held("B");
   const mod = (s: string) =>
     Number(keys.has(s + "Left") || keys.has(s + "Right"));
@@ -186,6 +326,21 @@ function hud() {
     `rotate(${-roll}deg) translateY(${clamp(pitch / 40) * 70}px)`;
   write("percent", round(u.throttle * 100) + "%");
   write("flaps", "FLAP " + plane.flaps[u.flap] + "°");
+  write(
+    "power",
+    `THR ${round(u.throttle * 100)}%　FLAP ${plane.flaps[u.flap]}°　TRIM ${round(trim * 100)}%${u.brake ? "　BRAKE" : ""}`,
+  );
+  write(
+    "mouse-status",
+    controlMode === "mouse"
+      ? `M · ${mouseEnabled ? "マウス ON" : "マウス OFF"}`
+      : "",
+  );
+  el("mouse-center").hidden = el("mouse-position").hidden = !mouseEnabled;
+  el("mouse-position").style.left =
+    `calc(50% + ${mouseX * innerHeight * 0.37}px)`;
+  el("mouse-position").style.top =
+    `calc(50% + ${mouseY * innerHeight * 0.37}px)`;
   el("brake").classList.toggle("active", u.brake);
   const knob = (id: string) => el(id).querySelector("em")!.style;
   knob("stick").left = 50 + 34 * u.roll + "%";

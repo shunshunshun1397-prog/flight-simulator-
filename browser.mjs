@@ -62,8 +62,7 @@ try {
     () => document.querySelector("#ias").textContent === "70",
   );
   await page.screenshot({ path: "/tmp/landing.png" });
-  await page.keyboard.press("c");
-  await page.keyboard.press("f");
+  await page.tap("#flaps");
   await page.waitForFunction(() =>
     document.querySelector("#flaps").textContent.includes("30"),
   );
@@ -71,13 +70,59 @@ try {
   await page.waitForFunction(() =>
     document.querySelector("#flaps").textContent.includes("20"),
   );
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.keyboard.press("Escape");
-  await page.getByText("自由飛行", { exact: true }).click();
-  await page.waitForFunction(
-    () => Number(document.querySelector("#ias").textContent) > 100,
+
+  const desktop = await browser.newPage({
+    viewport: { width: 1280, height: 720 },
+  });
+  desktop.setDefaultTimeout(8000);
+  desktop.on("pageerror", (e) => errors.push(e));
+  await desktop.goto(server.resolvedUrls.local[0]);
+  await desktop.waitForSelector('body[data-controls="mouse"]', {
+    state: "attached",
+  });
+  assert.equal(await desktop.locator("#stick").isVisible(), false);
+  await desktop.click("#fullscreen");
+  await desktop.waitForFunction(() => !!document.fullscreenElement);
+  await desktop.click("#menu");
+  await desktop.getByText("自由飛行", { exact: true }).click();
+  await desktop.keyboard.press("m");
+  await desktop.waitForSelector("#mouse-center");
+  const size = await desktop.evaluate(() => ({
+    x: innerWidth / 2,
+    y: innerHeight / 2,
+  }));
+  await desktop.mouse.move(size.x, size.y + 70);
+  await desktop.waitForFunction(
+    () =>
+      Number(
+        document.querySelector("#angles").textContent.match(/P (-?\d+)/)[1],
+      ) > 1,
   );
-  await page.screenshot({ path: "/tmp/free.png" });
+  await desktop.keyboard.down("Home");
+  await desktop.waitForFunction(
+    () => !document.querySelector("#power").textContent.includes("TRIM 0%"),
+  );
+  await desktop.keyboard.up("Home");
+  await desktop.keyboard.press("m");
+  await desktop.waitForSelector("#mouse-center", { state: "hidden" });
+  await desktop.keyboard.press("Escape");
+  await desktop.selectOption("#control-mode", "keyboard");
+  await desktop.locator("#mouse-pitch").evaluate((e) => {
+    e.value = "1.5";
+    e.dispatchEvent(new Event("change"));
+  });
+  await desktop.click("#resume");
+  await desktop.reload();
+  await desktop.waitForSelector('body[data-controls="keyboard"]', {
+    state: "attached",
+  });
+  await desktop.keyboard.press("m");
+  assert.equal(await desktop.locator("#mouse-center").isVisible(), false);
+  await desktop.keyboard.press("Escape");
+  assert.equal(await desktop.locator("#mouse-pitch").inputValue(), "1.5");
+  await desktop.selectOption("#control-mode", "touch");
+  await desktop.click("#resume");
+  await desktop.waitForSelector("#stick");
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");
 } finally {

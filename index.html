@@ -37,6 +37,7 @@
             <circle cx="12" cy="13" r="4" />
           </svg></button
         ><button id="restart" aria-label="リスタート">↻</button
+        ><button id="fullscreen" aria-label="全画面切替">⛶</button
         ><button id="pause" aria-label="ポーズ">Ⅱ</button>
       </nav>
     </header>
@@ -62,9 +63,14 @@
         <circle fill="#ffdb57" cx="52" cy="14" r="3" />
       </svg>
     </div>
+    <div id="mouse-center" hidden aria-hidden="true"></div>
+    <div id="mouse-position" hidden aria-hidden="true"></div>
     <div id="warning"></div>
     <div id="stick"><i>+</i><em></em></div>
-    <footer><span id="status"></span><span id="angles"></span></footer>
+    <footer>
+      <span id="status"></span><span id="angles"></span><span id="power"></span
+      ><span id="mouse-status"></span>
+    </footer>
     <aside>
       <button id="flaps"></button><button id="brake">BRAKE</button>
       <div id="rudder">◀ RUD　　　 ▶<em></em></div>
@@ -79,7 +85,54 @@
         <button>離陸練習</button><button>着陸練習</button
         ><button>自由飛行</button>
       </div>
-      <p>モードを選ぶと最初から開始します。</p>
+      <label
+        >操作モード<select id="control-mode">
+          <option value="touch">タッチ操作</option>
+          <option value="mouse">キーボード・マウス操作</option>
+          <option value="keyboard">キーボードのみ</option>
+        </select></label
+      >
+      <fieldset id="mouse-settings">
+        <legend>マウス操縦</legend>
+        <label
+          >ピッチ感度<input
+            id="mouse-pitch"
+            type="range"
+            min=".25"
+            max="2"
+            step=".05"
+            value="1"
+        /></label>
+        <label
+          >ロール感度<input
+            id="mouse-roll"
+            type="range"
+            min=".25"
+            max="2"
+            step=".05"
+            value="1"
+        /></label>
+        <label
+          ><input id="invert-pitch" type="checkbox" />ピッチを上下反転</label
+        >
+      </fieldset>
+      <details>
+        <summary>操作方法</summary>
+        <p>
+          タッチでは左スティックでピッチ・ロールを操作し、右側で推力・ラダー・フラップ・ブレーキを操作します。
+        </p>
+        <p>
+          PCでは W / S でピッチ、A / D でロール、Q / E
+          でラダーを操作します。Shift / Ctrl で推力、F / R でフラップ、B
+          でブレーキ、Home / End で機首上げ / 下げトリムを操作します。C
+          で視点を切り替え、Esc でポーズします。172 は固定脚です。G
+          は格納式機体用です。
+        </p>
+        <p>
+          キーボード・マウス操作では M
+          でマウス操縦を有効にして、画面中央からポインターを動かします。標準設定では下へ動かすと機首が上がります。全画面ボタンはブラウザが対応している場合に表示されます。
+        </p>
+      </details>
       <label
         >操縦感度<input
           id="gain"
