@@ -1,0 +1,23 @@
+{
+  "name": "flight-simulator",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build --base=./",
+    "test": "node --import tsx --test --test-isolation=none tests/*.ts",
+    "browser": "node browser.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "playwright-core": "^1.66.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

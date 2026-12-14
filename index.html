@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <link rel="icon" href="data:," />
+    <title>Flight Deck • 172</title>
+  </head>
+  <body>
+    <header>
+      <button id="menu" aria-label="モード選択">
+        <svg width="28" height="26" viewBox="0 0 28 26">
+          <path
+            fill="currentColor"
+            d="M1 16 13 3h6L7 16zm9 0L22 3h5L15 16zm-7 3h22l-3 4H1z"
+          /></svg
+        ><span id="mode">離陸練習</span>⌄
+      </button>
+      <div id="heading">
+        <div id="ticks"></div>
+        <b id="hdg"></b>
+      </div>
+      <nav>
+        <button id="camera" aria-label="視点切替">
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            fill="none"
+          >
+            <path d="M2 7h5l2-3h6l2 3h5v13H2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg></button
+        ><button id="restart" aria-label="リスタート">↻</button
+        ><button id="pause" aria-label="ポーズ">Ⅱ</button>
+      </nav>
+    </header>
+    <section id="left">
+      <label>AIRSPEED</label><strong id="ias"></strong> KT
+      <div>GS <b id="gs"></b></div>
+      <div>AOA <b id="aoa"></b></div>
+    </section>
+    <section id="right">
+      <label>ALTITUDE</label><strong id="alt"></strong> FT
+      <div>AGL <b id="agl"></b></div>
+      <div>FPM <b id="vs"></b></div>
+    </section>
+    <div id="reticle">
+      <div id="horizon"></div>
+      <svg width="104" height="30">
+        <path
+          d="M1 14h32l7 7m24 0 7-7h32"
+          stroke="#ffdb57"
+          stroke-width="3"
+          fill="none"
+        />
+        <circle fill="#ffdb57" cx="52" cy="14" r="3" />
+      </svg>
+    </div>
+    <div id="warning"></div>
+    <div id="stick"><i>+</i><em></em></div>
+    <footer><span id="status"></span><span id="angles"></span></footer>
+    <aside>
+      <button id="flaps"></button><button id="brake">BRAKE</button>
+      <div id="rudder">◀ RUD　　　 ▶<em></em></div>
+    </aside>
+    <div id="throttle">
+      <label>THR</label><b id="percent"></b>
+      <div id="rail"><em></em></div>
+    </div>
+    <dialog>
+      <h2>フライト設定</h2>
+      <div id="modes">
+        <button>離陸練習</button><button>着陸練習</button
+        ><button>自由飛行</button>
+      </div>
+      <p>モードを選ぶと最初から開始します。</p>
+      <label
+        >操縦感度<input
+          id="gain"
+          type="range"
+          min=".35"
+          max="1.5"
+          step=".05"
+          value="1"
+      /></label>
+      <label
+        >描画解像度<select id="resolution">
+          <option value="1">100%</option>
+          <option value=".75">75%</option>
+          <option value=".5">50%</option>
+        </select></label
+      >
+      <label
+        >物理演算<select id="hz">
+          <option>120</option>
+          <option>60</option>
+        </select>
+        Hz</label
+      >
+      <p id="report"></p>
+      <button id="resume">飛行に戻る</button>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,399 @@
+* {
+  box-sizing: border-box;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+:root {
+  --dark: #10202fe0;
+  --gold: #ffda55;
+  --edge: 1px solid #ffffff45;
+  --gap: clamp(12px, 2.2vw, 34px);
+  --pad: clamp(112px, 24vh, 196px);
+}
+body {
+  margin: 0;
+  background: #98cbef;
+  color: white;
+  font:
+    600 14px Arial,
+    sans-serif;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+header,
+footer,
+nav,
+button,
+#modes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+header {
+  position: absolute;
+  top: var(--gap);
+  left: var(--gap);
+  right: var(--gap);
+  justify-content: space-between;
+}
+button,
+section,
+#throttle,
+#rudder,
+footer,
+#heading {
+  background: var(--dark);
+  border: var(--edge);
+  border-radius: 12px;
+  box-shadow: 0 3px 12px #10223324;
+  color: white;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  height: 48px;
+  min-width: 48px;
+  justify-content: center;
+}
+button:active,
+.active,
+#resume {
+  background: var(--gold);
+  color: #142436;
+}
+nav button {
+  font-size: 24px;
+}
+#menu {
+  padding: 0 15px;
+  gap: 12px;
+}
+#menu svg,
+label,
+#percent,
+#hdg,
+#status {
+  color: var(--gold);
+}
+#heading,
+footer,
+#reticle,
+#warning {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#heading {
+  width: min(32vw, 360px);
+  height: 48px;
+  overflow: hidden;
+  text-align: center;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 12%,
+    #000 88%,
+    transparent
+  );
+}
+#ticks {
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, #fff9 0 1px, transparent 1px 9px)
+    bottom/100% 8px no-repeat;
+}
+#ticks span {
+  position: absolute;
+  top: 10px;
+  font-size: 12px;
+  transform: translateX(-50%);
+}
+#hdg {
+  position: relative;
+  display: inline-block;
+  background: #122130;
+  border-bottom: 3px solid;
+  line-height: 44px;
+  width: 68px;
+  font-size: 20px;
+}
+section {
+  position: absolute;
+  top: 34%;
+  padding: 14px 16px;
+  width: 145px;
+  font-size: 13px;
+  color: #d6e3ef;
+}
+#left,
+#stick {
+  left: var(--gap);
+}
+#right,
+#throttle {
+  right: var(--gap);
+}
+section div {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+section b,
+strong {
+  color: white;
+}
+label {
+  display: block;
+  letter-spacing: 1.4px;
+  font-size: 11px;
+}
+strong {
+  font-size: 32px;
+  line-height: 1.35;
+}
+#reticle {
+  top: 50%;
+  margin-top: -14px;
+  filter: drop-shadow(0 1px 2px #16212d);
+}
+#horizon {
+  position: absolute;
+  left: -42px;
+  top: 14px;
+  width: 188px;
+  height: 2px;
+  background: linear-gradient(90deg, white 19%, transparent 19% 81%, white 81%);
+}
+#warning {
+  top: 25%;
+  background: #db4327;
+  border-radius: 6px;
+  line-height: 32px;
+}
+#stick,
+#throttle,
+aside,
+footer {
+  position: absolute;
+  bottom: var(--gap);
+}
+#stick {
+  width: var(--pad);
+  height: var(--pad);
+  border-radius: 50%;
+  border: 2px solid #ffffff95;
+  background: radial-gradient(
+    circle,
+    #13233366 47%,
+    #ffffff66 48%,
+    #15243399 49%
+  );
+  display: grid;
+  place-items: center;
+}
+i {
+  font: 200 var(--pad)/1 sans-serif;
+  color: #fff4;
+}
+em {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--gold);
+  border-radius: 6px;
+  box-shadow: 0 3px 8px #09162480;
+}
+#stick em {
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  border: 3px solid white;
+  background: radial-gradient(circle at 35% 20%, #526572, #112031);
+}
+footer {
+  padding: 12px 18px;
+  gap: 18px;
+  font-size: 13px;
+}
+#throttle {
+  height: var(--pad);
+  width: 74px;
+  text-align: center;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#rail {
+  position: relative;
+  flex: 1;
+  margin: 9px auto;
+  width: 7px;
+  background: #ffffff4a;
+  border-radius: 4px;
+}
+#rail em {
+  width: 46px;
+  height: 18px;
+}
+aside {
+  right: calc(var(--gap) + 86px);
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  width: 206px;
+}
+#rudder {
+  position: relative;
+  grid-column: 1/3;
+  line-height: 48px;
+  text-align: center;
+  letter-spacing: 2px;
+}
+#rudder em {
+  width: 4px;
+  height: 65%;
+  top: 50%;
+}
+dialog {
+  background: #122638;
+  color: white;
+  border: var(--edge);
+  border-radius: 18px;
+  width: min(410px, 94vw);
+  max-height: 96dvh;
+  padding: 22px;
+  touch-action: pan-y;
+}
+dialog * {
+  touch-action: pan-y;
+}
+dialog::backdrop {
+  background: #0b1d2b80;
+}
+dialog label {
+  font-size: 14px;
+  margin: 14px 0;
+  color: white;
+}
+select,
+input {
+  margin-left: 15px;
+  accent-color: var(--gold);
+}
+input {
+  touch-action: none;
+}
+p {
+  color: #cad9df;
+  font-size: 13px;
+}
+dialog button {
+  flex: 1;
+}
+#resume {
+  width: 100%;
+}
+@media (max-height: 600px), (max-width: 880px) {
+  :root {
+    --gap: 10px;
+    --pad: clamp(98px, 30vh, 148px);
+  }
+  button {
+    height: 39px;
+    min-width: 40px;
+    font-size: 12px;
+  }
+  #heading {
+    height: 39px;
+    width: 30vw;
+  }
+  #hdg {
+    line-height: 36px;
+    font-size: 17px;
+  }
+  section {
+    top: 23%;
+    width: 106px;
+    font-size: 11px;
+    padding: 8px 10px;
+  }
+  section div {
+    margin-top: 3px;
+  }
+  strong {
+    font-size: 23px;
+  }
+  #throttle {
+    width: 55px;
+    padding: 5px;
+    gap: 1px;
+  }
+  #rail em {
+    width: 36px;
+    height: 14px;
+  }
+  aside {
+    right: 72px;
+    width: 156px;
+    gap: 5px;
+  }
+  #rudder {
+    line-height: 38px;
+  }
+  footer {
+    font-size: 11px;
+    padding: 7px;
+    gap: 5px;
+    flex-direction: column;
+  }
+  dialog {
+    padding: 12px;
+  }
+  h2 {
+    font-size: 17px;
+    margin: 4px;
+  }
+  dialog label,
+  p {
+    margin: 7px 0;
+  }
+}
+@media (max-width: 650px) {
+  footer {
+    left: 40%;
+  }
+  #menu {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  nav {
+    gap: 3px;
+  }
+}
+@media (orientation: portrait) {
+  #heading {
+    top: 58px;
+    width: 65vw;
+  }
+  footer {
+    bottom: calc(var(--pad) + 20px);
+    left: 50%;
+  }
+  #stick {
+    width: 25vw;
+    height: 25vw;
+  }
+  i {
+    font-size: 25vw;
+  }
+}
