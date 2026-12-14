@@ -556,12 +556,38 @@ body[data-controls="touch"] #trim-controls {
 }
 
 #stick {
-  --stick-diameter: min(
-    calc(var(--pad) * var(--stick-scale, 1)),
-    var(--stick-limit, 100cqh)
+  --stick-diameter: calc(var(--pad) * var(--stick-scale, 1));
+  --stick-radius: calc(var(--stick-diameter) / 2);
+  --stick-lane: max(0px, calc(var(--stick-free-right, 72cqw) - var(--left)));
+  --stick-free-height: max(0px, calc(100cqh - var(--top) - var(--bottom)));
+  left: calc(
+    var(--left) + min(var(--stick-radius), var(--stick-lane) / 2) -
+      var(--stick-radius)
+  );
+  bottom: calc(
+    var(--bottom) + min(var(--stick-radius), var(--stick-free-height) / 2) -
+      var(--stick-radius)
   );
   width: var(--stick-diameter);
   height: var(--stick-diameter);
+  z-index: 0;
+}
+#playfield
+  :is(
+    #left,
+    #right,
+    #heading,
+    #attitude,
+    #bank,
+    #approach-display,
+    #fpv,
+    #reticle,
+    footer
+  ) {
+  z-index: 1;
+}
+#playfield :is(header, aside, #throttle, #view-notice) {
+  z-index: 2;
 }
 #stick i {
   font-size: var(--stick-diameter);
@@ -919,15 +945,22 @@ aside {
   transform: translate(-50%, -50%) rotate(45deg);
 }
 #papi {
+  position: absolute;
+  top: calc(var(--top) + 54px);
+  left: var(--left);
   display: flex;
-  justify-content: center;
   gap: 0.22em;
-  margin: 0.15em;
+  font-size: calc(0.5 * var(--hud-font));
+  opacity: var(--hud-opacity);
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 1;
 }
 #papi i {
+  font: inherit;
   width: 0.58em;
   height: 0.58em;
-  border: 1px solid #142436;
+  border: 0.5px solid #142436;
   background: #ec3e38;
   border-radius: 50%;
 }
@@ -1047,6 +1080,7 @@ aside {
   :is(
     .details,
     #approach-display,
+    #papi,
     #attitude,
     #bank,
     #fpv,

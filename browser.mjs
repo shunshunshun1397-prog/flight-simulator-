@@ -19,7 +19,7 @@ async function checkLayout(page, expectedRatio, showTouch = false) {
         .getBoundingClientRect();
       const near = (a, b) => Math.abs(a - b) < 1.1;
       const ids = ["#menu", "#pause", "#heading", "#left", "#right", "footer"];
-      if (showTouch) ids.push("#stick", "#throttle", "aside");
+      if (showTouch) ids.push("#throttle", "aside");
       return (
         field.width > 0 &&
         near(field.width, visualViewport.width) &&
@@ -43,7 +43,6 @@ async function checkLayout(page, expectedRatio, showTouch = false) {
         }) &&
         (!showTouch ||
           [
-            ["#left", "#stick"],
             ["#right", "#throttle"],
             ["header nav", "#throttle"],
             ["aside", "#throttle"],
@@ -400,7 +399,13 @@ try {
   await page.tap("#menu");
   await page.locator("#touch-pitch").fill("100");
   await page.locator("#touch-expo").fill("2.7");
-  await page.locator("#touch-size").fill("160");
+  for (const percent of [60, 100, 160, 200, 300, 400]) {
+    await page.locator("#touch-size").fill(String(percent));
+    const rect = await page.locator("#stick").boundingBox();
+    assert.ok(Math.abs(rect.width - (defaultStick * percent) / 100) < 1);
+    assert.ok(rect.x + rect.width / 2 > 0 && rect.x + rect.width / 2 < 844);
+    assert.ok(rect.y + rect.height / 2 > 0 && rect.y + rect.height / 2 < 390);
+  }
   assert.ok(
     (await page.locator("#stick-preview").boundingBox()).width > defaultStick,
   );
@@ -409,11 +414,49 @@ try {
   await page.tap("#menu");
   assert.equal(await page.locator("#touch-pitch").inputValue(), "100");
   assert.equal(await page.locator("#touch-expo").inputValue(), "2.7");
-  assert.equal(await page.locator("#touch-size").inputValue(), "160");
+  assert.equal(await page.locator("#touch-size").inputValue(), "400");
   await page.tap("#resume");
   assert.ok((await page.locator("#stick").boundingBox()).width > defaultStick);
   await checkLayout(page, 1.6, true);
-  await simultaneous(["trim-up", "flap-down", "stick"]);
+  // Drag the oversized stick from a visible part of its radius while real
+  // throttle and trim touches are active, then rotate with the setting saved.
+  const big = await page.locator("#stick").boundingBox();
+  const trim = await page.locator("#trim-up").boundingBox();
+  const lever400 = await page.locator("#throttle").boundingBox();
+  const jumboPoints = [
+    { id: 900, x: big.x + big.width * 0.76, y: big.y + big.height * 0.5 },
+    { id: 901, x: lever400.x + lever400.width * 0.5, y: lever400.y + 3 },
+    { id: 902, x: trim.x + trim.width * 0.5, y: trim.y + trim.height * 0.5 },
+  ];
+  for (let count = 1; count <= jumboPoints.length; count++)
+    await c.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: jumboPoints.slice(0, count),
+    });
+  await page.waitForFunction(
+    () =>
+      parseFloat(document.querySelector("#stick em").style.left) > 70 &&
+      document.querySelector("#trim-zero").textContent === "TRIM 1%" &&
+      document.querySelector("#percent").textContent === "100%",
+  );
+  await c.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await page.waitForFunction(
+    () => document.querySelector("#stick em").style.left === "50%",
+  );
+  await phoneMetrics(390, 844, true);
+  await page.waitForSelector("#rotate-notice");
+  await phoneMetrics(844, 390);
+  await page.waitForSelector("#rotate-notice", { state: "hidden" });
+  assert.ok(
+    Math.abs(
+      (await page.locator("#stick").boundingBox()).width - defaultStick * 4,
+    ) < 1,
+  );
+  await page.tap("#restart");
+
   await page.tap("#menu");
   await page.tap("#touch-reset");
   assert.equal(await page.locator("#touch-pitch").inputValue(), "60");
@@ -471,6 +514,35 @@ try {
     );
   });
   assert.equal(await page.locator("#fpv").isVisible(), true);
+  const papiPosition = await page.locator("#papi").boundingBox();
+  const modeButton = await page.locator("#menu").boundingBox();
+  assert.ok(papiPosition.y >= modeButton.y + modeButton.height);
+  assert.ok(Math.abs(papiPosition.x - modeButton.x) < 1);
+  assert.ok(
+    await page
+      .locator("#papi i")
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().width < 6),
+  );
+  assert.ok(
+    (await page.locator("#vertical-speed").textContent()).includes("VS"),
+  );
+  assert.match(await page.locator("#runway-info").textContent(), /XT -?\d+ ft/);
+  for (const mode of ["FIRST PERSON", "COCKPIT", "CHASE"]) {
+    await page.tap("#camera");
+    await page.waitForFunction(
+      (expected) =>
+        document.querySelector("#playfield").dataset.view === expected,
+      mode,
+    );
+    const pos = await page.locator("#papi").boundingBox();
+    assert.ok(
+      Math.abs(pos.x - papiPosition.x) < 1 &&
+        Math.abs(pos.y - papiPosition.y) < 1,
+    );
+    await page.waitForTimeout(420);
+  }
+
   await page.tap("#menu");
   const allowed = await page
     .locator("dialog")

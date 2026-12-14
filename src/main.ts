@@ -11,7 +11,7 @@ import {
   touchDefaults,
   type ControlMode,
 } from "./pilot";
-import { bankPointer } from "./instruments";
+import { bankPointer, feet } from "./instruments";
 import { instrumentPanel } from "./panel";
 import { runway, type Runway } from "./navigation";
 import { viewSettings } from "./view-settings";
@@ -167,7 +167,7 @@ function pause() {
     return `${["左主脚", "右主脚", "前脚"][t.wheel]}　${t.time.toFixed(2)} s
 対気 ${(t.air / kt).toFixed(1)} kt　対地 ${(t.speed / kt).toFixed(1)} kt　降下 ${Math.round((t.sink * 60) / 0.3048)} ft/min
 ピッチ ${t.pitch.toFixed(1)}°　ロール ${t.roll.toFixed(1)}°　方位差 ${t.deviation.toFixed(1)}°
-中心線から ${Math.abs(t.offset).toFixed(1)} m　進入端から ${t.distance.toFixed(1)} m`;
+中心線から ${Math.round(Math.abs(t.offset) * feet)} ft　進入端から ${t.distance.toFixed(1)} m`;
   }
   const lines = crashed ? ["墜落　再開時にリスタートします"] : [];
   if (strike) lines.push(strike + "が地面に接触");
@@ -225,17 +225,12 @@ const stickTravel = 0.33;
 function sizeStick() {
   const stick = el("stick");
   const field = playfield.getBoundingClientRect();
-  const footer = el("trim-controls").getBoundingClientRect();
-  const hud = el("left").getBoundingClientRect();
-  if (controlMode !== "touch" || !footer.width) return;
-  const bounds = stick.getBoundingClientRect();
-  const available =
-    Math.min(
-      bounds.bottom - hud.bottom,
-      footer.left - bounds.left,
-      field.width,
-    ) - 8;
-  stick.style.setProperty("--stick-limit", Math.max(0, available) + "px");
+  const controls = document.querySelector("aside")!.getBoundingClientRect();
+  if (controlMode !== "touch" || !controls.width) return;
+  stick.style.setProperty(
+    "--stick-free-right",
+    controls.left - field.left - 8 + "px",
+  );
   el("stick-preview").style.width = stick.getBoundingClientRect().width + "px";
 }
 function showTouchSettings() {
@@ -709,6 +704,7 @@ for (const element of [
   el("left"),
   el("right"),
   el("trim-controls"),
+  document.querySelector("aside")!,
   document.querySelector("header nav")!,
   document.querySelector("footer")!,
 ])
@@ -737,7 +733,8 @@ function frame(now: number) {
     view.setView(cameraPrefs.mode);
     view.setInstruments(activeRunway, panel.fpv, panel.ladder);
     view.draw(sim.flight, running ? dt : 0);
-    panel.update(sim.flight, activeRunway, now, view.eye);
+    panel.update(sim.flight, activeRunway, now);
+    panel.updatePapi(view.papiSignal);
     hud();
     redraw = false;
   }
