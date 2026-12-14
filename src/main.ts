@@ -104,6 +104,7 @@ function applyMode() {
   modeSelect.value = controlMode;
   document.body.dataset.controls = controlMode;
   el("touch-settings").hidden = controlMode !== "touch";
+  sizeStick();
   el("mouse-settings").hidden = controlMode !== "mouse";
 }
 function saveControls() {
@@ -170,8 +171,17 @@ document.querySelectorAll<HTMLButtonElement>("#modes button").forEach(
 for (const id of ["pause", "resume", "menu"]) el(id).onclick = pause;
 el("restart").onclick = () => reset(sim.flight.mode);
 el("camera").onclick = view.toggle;
-el("flaps").onclick = () =>
-  (input().flap = (input().flap + 1) % plane.flaps.length);
+function changeFlap(delta: number) {
+  input().flap = clamp(input().flap + delta, 0, plane.flaps.length - 1);
+  showFlaps();
+}
+function showFlaps() {
+  const { flap } = input();
+  write("flap-angle", plane.flaps[flap] + "°");
+  (el("flap-up") as HTMLButtonElement).disabled = flap === 0;
+  (el("flap-down") as HTMLButtonElement).disabled =
+    flap === plane.flaps.length - 1;
+}
 const value = (id: string) => Number((el(id) as HTMLInputElement).value);
 el("resolution").onchange = syncViewSize;
 el("hz").onchange = () => {
@@ -186,7 +196,29 @@ modeSelect.onchange = () => {
 };
 invert.onchange = saveControls;
 for (const id of tuning) el(id).onchange = saveControls;
+const stickTravel = 0.33;
+function sizeStick() {
+  const stick = el("stick");
+  const field = playfield.getBoundingClientRect();
+  const footer = el("trim-controls").getBoundingClientRect();
+  const hud = el("left").getBoundingClientRect();
+  if (controlMode !== "touch" || !footer.width) return;
+  const bounds = stick.getBoundingClientRect();
+  const available =
+    Math.min(
+      bounds.bottom - hud.bottom,
+      footer.left - bounds.left,
+      field.width,
+    ) - 8;
+  stick.style.setProperty("--stick-limit", Math.max(0, available) + "px");
+  el("stick-preview").style.width = stick.getBoundingClientRect().width + "px";
+}
 function showTouchSettings() {
+  playfield.style.setProperty(
+    "--stick-scale",
+    String(value("touch-size") / 100),
+  );
+  sizeStick();
   for (const id of touchSettings) {
     const number = value(id);
     write(
@@ -260,9 +292,8 @@ addEventListener("keydown", (e) => {
     mouseX = mouseY = 0;
   }
   keys.add(e.code);
-  if (e.code === "KeyF")
-    input().flap = Math.min(plane.flaps.length - 1, input().flap + 1);
-  if (e.code === "KeyR") input().flap = Math.max(0, input().flap - 1);
+  if (e.code === "KeyF") changeFlap(1);
+  if (e.code === "KeyR") changeFlap(-1);
   if (e.code === "KeyC") view.toggle();
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
@@ -321,12 +352,14 @@ function drag(id: string, move: (e: PointerEvent) => void, end: () => void) {
   let owner: number | null = null;
   pad.onpointerdown = (e) => {
     if (
+      e.button !== 0 ||
       owner !== null ||
       controlMode !== "touch" ||
       dialog.open ||
       rotationPaused
     )
       return;
+    e.stopPropagation();
     owner = e.pointerId;
     pad.setPointerCapture(owner);
     move(e);
@@ -347,15 +380,22 @@ function drag(id: string, move: (e: PointerEvent) => void, end: () => void) {
     pad.onpointercancel =
     pad.onpointerup =
       (event) => {
-        if (owner === event.pointerId) release();
+        if (owner === event.pointerId) {
+          event.stopPropagation();
+          release();
+        }
       };
 }
 drag(
   "stick",
   (e) => {
     const b = el("stick").getBoundingClientRect();
-    x = clamp((2 * (e.clientX - b.left)) / b.width - 1);
-    y = clamp((2 * (e.clientY - b.top)) / b.height - 1);
+    const radius = b.width * stickTravel;
+    const dx = e.clientX - b.left - b.width / 2;
+    const dy = e.clientY - b.top - b.height / 2;
+    const scale = Math.max(radius, Math.hypot(dx, dy));
+    x = dx / scale;
+    y = dy / scale;
   },
   () => {
     x = y = touchPitch = touchRoll = 0;
@@ -382,16 +422,42 @@ drag(
   },
   () => {},
 );
+function touchButton(id: string, action: () => void) {
+  const button = el(id) as HTMLButtonElement;
+  const press = () => {
+    if (!button.disabled) action();
+  };
+  // A button is a one-shot input. No held state needs to survive release,
+  // even if this press disables the button at a flap limit.
+  button.onpointerdown = (event) => {
+    if (
+      event.button !== 0 ||
+      controlMode !== "touch" ||
+      dialog.open ||
+      rotationPaused
+    )
+      return;
+    event.stopPropagation();
+    press();
+  };
+  button.onclick = (event) => {
+    event.stopPropagation();
+    const pointerClick = event instanceof PointerEvent && !!event.pointerType;
+    if (!pointerClick && event.detail === 0) press();
+  };
+}
+touchButton("flap-up", () => changeFlap(-1));
+touchButton("flap-down", () => changeFlap(1));
 for (const [id, delta] of [
   ["trim-down", -1],
   ["trim-up", 1],
   ["trim-zero", 0],
 ] as const) {
-  el(id).onclick = () => {
+  touchButton(id, () => {
     trim = delta
       ? clamp(trim + delta * 0.01, -tune.trimLimit, tune.trimLimit)
       : 0;
-  };
+  });
 }
 el("debug-toggle").onchange = () => {
   el("debug").hidden = !(el("debug-toggle") as HTMLInputElement).checked;
@@ -500,7 +566,7 @@ function hud() {
   el("horizon").style.transform =
     `rotate(${-roll}deg) translateY(${clamp(pitch / 40) * 70}px)`;
   write("percent", round(u.throttle * 100) + "%");
-  write("flaps", "FLAP " + plane.flaps[u.flap] + "°");
+  showFlaps();
   write(
     "power",
     `THR ${round(u.throttle * 100)}%　FLAP ${plane.flaps[u.flap]}°　TRIM ${round(trim * 100)}%${u.brake ? "　BRAKE" : ""}`,
@@ -518,8 +584,8 @@ function hud() {
     `calc(50% + ${mouseY * playHeight * 0.37}px)`;
   el("brake").classList.toggle("active", u.brake);
   const knob = (id: string) => el(id).querySelector("em")!.style;
-  knob("stick").left = 50 + 34 * x + "%";
-  knob("stick").top = 50 + 34 * y + "%";
+  knob("stick").left = 50 + 100 * stickTravel * x + "%";
+  knob("stick").top = 50 + 100 * stickTravel * y + "%";
   knob("rail").top = 100 - 100 * u.throttle + "%";
   knob("rudder").left = 50 + 44 * u.yaw + "%";
 }
@@ -548,6 +614,7 @@ function syncViewSize() {
     redraw = true;
   }
 
+  sizeStick();
   // Use screen orientation for mobile. Browser bars can shrink the usable
   // height without changing the physical orientation of the phone.
   const portrait =
@@ -574,7 +641,9 @@ function scheduleResize() {
       syncViewSize();
     });
 }
-new ResizeObserver(scheduleResize).observe(playfield);
+const layoutObserver = new ResizeObserver(scheduleResize);
+for (const element of [playfield, el("left"), el("trim-controls")])
+  layoutObserver.observe(element);
 addEventListener("resize", scheduleResize);
 addEventListener("orientationchange", scheduleResize);
 document.addEventListener("fullscreenchange", scheduleResize);

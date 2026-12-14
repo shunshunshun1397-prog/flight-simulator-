@@ -558,3 +558,61 @@ body[data-controls="touch"] #trim-controls {
     left: 42%;
   }
 }
+
+#stick {
+  --stick-diameter: min(
+    calc(var(--pad) * var(--stick-scale, 1)),
+    var(--stick-limit, 100cqh)
+  );
+  width: var(--stick-diameter);
+  height: var(--stick-diameter);
+}
+#stick i {
+  font-size: var(--stick-diameter);
+}
+#stick-preview {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100px;
+  max-width: 100%;
+  margin: 8px auto;
+  border: 2px solid #ffffff95;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #13233366 47%,
+    #ffffff66 48%,
+    #15243399 49%
+  );
+}
+#stick-preview em {
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  background: var(--gold);
+}
+aside {
+  grid-template-columns: minmax(44px, 1fr) minmax(58px, 1fr);
+  grid-template-rows: repeat(2, minmax(34px, 1fr));
+}
+#flap-controls {
+  grid-row: 1 / 3;
+  display: grid;
+  text-align: center;
+  align-items: center;
+  font-size: 13px;
+  gap: 2px;
+}
+#flap-controls button {
+  height: 32px;
+}
+#flap-controls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#rudder {
+  grid-column: 2;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
