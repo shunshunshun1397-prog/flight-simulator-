@@ -6,17 +6,14 @@ body {
   overflow: hidden;
   overscroll-behavior: none;
 }
-body {
-  min-height: 100dvh;
-}
-body > :not(dialog),
-body > :not(dialog) * {
+#playfield,
+#playfield * {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-body > :not(dialog) button {
+#playfield button {
   touch-action: manipulation;
 }
 dialog {
@@ -33,7 +30,6 @@ dialog {
   --gold: #ffda55;
   --edge: 1px solid #ffffff45;
   --gap: clamp(12px, 2.2vw, 34px);
-  --pad: clamp(112px, 24vh, 196px);
 }
 body {
   margin: 0;
@@ -45,10 +41,46 @@ body {
   overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
-canvas {
+#playfield {
   position: fixed;
+  left: var(--visible-left, 0px);
+  top: var(--visible-top, 0px);
+  width: var(--visible-width, 100%);
+  height: 100vh;
+  height: var(--visible-height, 100dvh);
+  overflow: hidden;
+  isolation: isolate;
+  container-type: size;
+  --top: calc(env(safe-area-inset-top, 0px) + var(--gap));
+  --bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gap));
+  --left: calc(env(safe-area-inset-left, 0px) + var(--gap));
+  --right: calc(env(safe-area-inset-right, 0px) + var(--gap));
+  --pad: clamp(68px, 24vh, 196px);
+  --pad: clamp(68px, 24cqh, 196px);
+  --throttle-width: 74px;
+}
+#playfield > canvas {
+  position: absolute;
   inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
   z-index: -1;
+}
+#rotate-notice {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  background: #10202fee;
+  text-align: center;
+}
+#rotate-notice p {
+  margin: 0;
+  font-size: 1.1rem;
+  color: white;
 }
 header,
 footer,
@@ -61,9 +93,9 @@ button,
 }
 header {
   position: absolute;
-  top: var(--gap);
-  left: var(--gap);
-  right: var(--gap);
+  top: var(--top);
+  left: var(--left);
+  right: var(--right);
   justify-content: space-between;
 }
 button,
@@ -114,7 +146,7 @@ footer,
   transform: translateX(-50%);
 }
 #heading {
-  width: min(32vw, 360px);
+  width: min(30%, 360px);
   height: 48px;
   overflow: hidden;
   text-align: center;
@@ -150,7 +182,7 @@ footer,
 }
 section {
   position: absolute;
-  top: 34%;
+  top: max(26%, calc(var(--top) + 54px));
   padding: 14px 16px;
   width: 145px;
   font-size: 13px;
@@ -158,11 +190,11 @@ section {
 }
 #left,
 #stick {
-  left: var(--gap);
+  left: var(--left);
 }
 #right,
 #throttle {
-  right: var(--gap);
+  right: var(--right);
 }
 section div {
   display: flex;
@@ -184,13 +216,15 @@ strong {
 }
 #reticle {
   top: 50%;
+  height: 30px;
   margin-top: -14px;
+  pointer-events: none;
   filter: drop-shadow(0 1px 2px #16212d);
 }
 #horizon {
   position: absolute;
   left: -42px;
-  top: 14px;
+  top: 13px;
   width: 188px;
   height: 2px;
   background: linear-gradient(90deg, white 19%, transparent 19% 81%, white 81%);
@@ -206,7 +240,7 @@ strong {
 aside,
 footer {
   position: absolute;
-  bottom: var(--gap);
+  bottom: var(--bottom);
 }
 #stick {
   width: var(--pad);
@@ -249,7 +283,7 @@ footer {
 }
 #throttle {
   height: var(--pad);
-  width: 74px;
+  width: var(--throttle-width);
   text-align: center;
   padding: 10px;
   display: flex;
@@ -269,7 +303,7 @@ footer {
   height: 18px;
 }
 aside {
-  right: calc(var(--gap) + 86px);
+  right: calc(var(--right) + var(--throttle-width) + 12px);
   display: grid;
   gap: 8px;
   grid-template-columns: 1fr 1fr;
@@ -293,7 +327,14 @@ dialog {
   border: var(--edge);
   border-radius: 18px;
   width: min(410px, 94vw);
-  max-height: 96dvh;
+  max-height: calc(
+    100dvh - max(12px, env(safe-area-inset-top)) -
+      max(12px, env(safe-area-inset-bottom))
+  );
+  max-width: calc(
+    100% - max(12px, env(safe-area-inset-left)) -
+      max(12px, env(safe-area-inset-right))
+  );
   padding: 22px;
   touch-action: pan-y;
 }
@@ -330,7 +371,10 @@ dialog button {
 @media (max-height: 600px), (max-width: 880px) {
   :root {
     --gap: 10px;
-    --pad: clamp(98px, 30vh, 148px);
+  }
+  #playfield {
+    --pad: clamp(68px, 30cqh, 148px);
+    --throttle-width: 55px;
   }
   button {
     height: 39px;
@@ -339,14 +383,14 @@ dialog button {
   }
   #heading {
     height: 39px;
-    width: 30vw;
+    width: min(28%, 240px);
   }
   #hdg {
     line-height: 36px;
     font-size: 17px;
   }
   section {
-    top: 23%;
+    top: max(22%, calc(var(--top) + 45px));
     width: 106px;
     font-size: 11px;
     padding: 8px 10px;
@@ -358,7 +402,6 @@ dialog button {
     font-size: 23px;
   }
   #throttle {
-    width: 55px;
     padding: 5px;
     gap: 1px;
   }
@@ -367,8 +410,7 @@ dialog button {
     height: 14px;
   }
   aside {
-    right: 72px;
-    width: 156px;
+    width: clamp(108px, 22cqw, 156px);
     gap: 5px;
   }
   #rudder {
@@ -393,9 +435,6 @@ dialog button {
   }
 }
 @media (max-width: 650px) {
-  footer {
-    left: 40%;
-  }
   #menu {
     padding: 0 6px;
     gap: 4px;
@@ -404,24 +443,38 @@ dialog button {
     gap: 3px;
   }
 }
-@media (orientation: portrait) {
+@media (orientation: portrait), (max-width: 510px) {
   #heading {
-    top: 58px;
-    width: 65vw;
+    top: 46px;
+    width: 65%;
+  }
+  section {
+    top: max(28%, calc(var(--top) + 90px));
   }
   footer {
-    bottom: calc(var(--pad) + 20px);
-    left: 50%;
-  }
-  #stick {
-    width: 25vw;
-    height: 25vw;
-  }
-  i {
-    font-size: 25vw;
+    max-width: 90%;
   }
 }
-
+@media (max-height: 335px) and (orientation: landscape) {
+  #playfield {
+    --gap: 6px;
+  }
+  section {
+    padding-block: 4px;
+  }
+  section div {
+    margin-top: 1px;
+  }
+  strong {
+    font-size: 20px;
+  }
+  #playfield aside button {
+    height: 33px;
+  }
+  #rudder {
+    line-height: 32px;
+  }
+}
 body:not([data-controls="touch"]) :is(#stick, #throttle, aside),
 body[data-controls="touch"] #power,
 [hidden] {
@@ -429,7 +482,7 @@ body[data-controls="touch"] #power,
 }
 #mouse-center,
 #mouse-position {
-  position: fixed;
+  position: absolute;
   pointer-events: none;
   transform: translate(-50%, -50%);
   z-index: 1;

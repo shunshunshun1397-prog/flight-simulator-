@@ -11,9 +11,18 @@ import {
   type ControlMode,
 } from "./pilot";
 import { scene } from "./scene";
-const sim = new Simulation(),
-  view = scene();
 const el = (id: string) => document.getElementById(id)!;
+const playfield = el("playfield");
+const sim = new Simulation();
+const view = scene(playfield);
+const mobilePointer = matchMedia("(hover: none) and (pointer: coarse)");
+let rotationPaused = false;
+let redraw = true;
+let playHeight = 1;
+let lastBufferWidth = 0,
+  lastBufferHeight = 0,
+  lastPixelRatio = 0;
+
 const write = (id: string, value: string | number) => {
   const e = el(id);
   if (e.textContent !== String(value)) e.textContent = String(value);
@@ -150,7 +159,7 @@ el("camera").onclick = view.toggle;
 el("flaps").onclick = () =>
   (input().flap = (input().flap + 1) % plane.flaps.length);
 const value = (id: string) => Number((el(id) as HTMLInputElement).value);
-el("resolution").onchange = () => view.resize(value("resolution"));
+el("resolution").onchange = syncViewSize;
 el("hz").onchange = () => {
   sim.hz = value("hz");
   sim.remainder = 0;
@@ -208,16 +217,17 @@ addEventListener("pointermove", (e) => {
     mouseX = mouseY = 0;
     return;
   }
-  const radius = innerHeight * 0.37;
-  mouseX = clamp((e.clientX - innerWidth / 2) / radius);
-  mouseY = clamp((e.clientY - innerHeight / 2) / radius);
+  const bounds = playfield.getBoundingClientRect();
+  const radius = bounds.height * 0.37;
+  mouseX = clamp((e.clientX - bounds.left - bounds.width / 2) / radius);
+  mouseY = clamp((e.clientY - bounds.top - bounds.height / 2) / radius);
 });
 document.documentElement.addEventListener("pointerleave", () => {
   mouseX = mouseY = 0;
 });
 dialog.addEventListener("close", clear);
 addEventListener("keydown", (e) => {
-  if (dialog.open) return;
+  if (dialog.open || rotationPaused) return;
   if (e.key === "Escape") {
     e.preventDefault();
     pause();
@@ -296,7 +306,13 @@ function drag(id: string, move: (e: PointerEvent) => void, end: () => void) {
   const pad = el(id);
   let owner: number | null = null;
   pad.onpointerdown = (e) => {
-    if (owner !== null || controlMode !== "touch" || dialog.open) return;
+    if (
+      owner !== null ||
+      controlMode !== "touch" ||
+      dialog.open ||
+      rotationPaused
+    )
+      return;
     owner = e.pointerId;
     pad.setPointerCapture(owner);
     move(e);
@@ -433,9 +449,9 @@ function hud() {
   );
   el("mouse-center").hidden = el("mouse-position").hidden = !mouseEnabled;
   el("mouse-position").style.left =
-    `calc(50% + ${mouseX * innerHeight * 0.37}px)`;
+    `calc(50% + ${mouseX * playHeight * 0.37}px)`;
   el("mouse-position").style.top =
-    `calc(50% + ${mouseY * innerHeight * 0.37}px)`;
+    `calc(50% + ${mouseY * playHeight * 0.37}px)`;
   el("brake").classList.toggle("active", u.brake);
   const knob = (id: string) => el(id).querySelector("em")!.style;
   knob("stick").left = 50 + 34 * x + "%";
@@ -443,19 +459,79 @@ function hud() {
   knob("rail").top = 100 - 100 * u.throttle + "%";
   knob("rudder").left = 50 + 44 * u.yaw + "%";
 }
+function syncViewSize() {
+  const viewport = window.visualViewport;
+  // Keep the layout intact when the user zooms the settings for accessibility.
+  if (viewport && Math.abs(viewport.scale - 1) < 0.01) {
+    playfield.style.setProperty("--visible-width", viewport.width + "px");
+    playfield.style.setProperty("--visible-height", viewport.height + "px");
+    playfield.style.setProperty("--visible-top", viewport.offsetTop + "px");
+    playfield.style.setProperty("--visible-left", viewport.offsetLeft + "px");
+  }
+  const { width, height } = playfield.getBoundingClientRect();
+  if (width < 1 || height < 1) return;
+  const pixelRatio = Math.min(devicePixelRatio, 1.6) * value("resolution");
+  if (
+    width !== lastBufferWidth ||
+    height !== lastBufferHeight ||
+    pixelRatio !== lastPixelRatio
+  ) {
+    playHeight = height;
+    lastBufferWidth = width;
+    lastBufferHeight = height;
+    lastPixelRatio = pixelRatio;
+    view.resize(width, height, pixelRatio);
+    redraw = true;
+  }
+
+  // Use screen orientation for mobile. Browser bars can shrink the usable
+  // height without changing the physical orientation of the phone.
+  const portrait =
+    screen.orientation?.type?.startsWith("portrait") ??
+    matchMedia("(orientation: portrait)").matches;
+  const pauseForRotation = mobilePointer.matches && portrait;
+  if (pauseForRotation !== rotationPaused) {
+    rotationPaused = pauseForRotation;
+    el("rotate-notice").hidden = el("rotate-settings").hidden = !rotationPaused;
+    for (const child of playfield.children) {
+      if (child instanceof HTMLElement && child.id !== "rotate-notice")
+        child.inert = rotationPaused;
+    }
+    clear();
+    last = performance.now();
+    redraw = true;
+  }
+}
+let resizeFrame = 0;
+function scheduleResize() {
+  if (!resizeFrame)
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = 0;
+      syncViewSize();
+    });
+}
+new ResizeObserver(scheduleResize).observe(playfield);
+addEventListener("resize", scheduleResize);
+addEventListener("orientationchange", scheduleResize);
+document.addEventListener("fullscreenchange", scheduleResize);
+screen.orientation?.addEventListener("change", scheduleResize);
+window.visualViewport?.addEventListener("resize", scheduleResize);
+window.visualViewport?.addEventListener("scroll", scheduleResize);
+mobilePointer.addEventListener("change", scheduleResize);
+syncViewSize();
 function frame(now: number) {
   const dt = clamp((now - last) / 1000, 0, 0.2);
   last = now;
-  if (!document.hidden && !dialog.open) {
+  const running = !document.hidden && !dialog.open && !rotationPaused;
+  if (running) {
     update(dt);
     sim.advance(dt);
-    if (sim.flight.pos.y < airport.elevation) {
-      pause();
-      requestAnimationFrame(frame);
-      return;
-    }
-    view.draw(sim.flight, dt);
+    if (sim.flight.pos.y < airport.elevation) pause();
+  }
+  if (!document.hidden && (running || redraw)) {
+    view.draw(sim.flight, running ? dt : 0);
     hud();
+    redraw = false;
   }
   requestAnimationFrame(frame);
 }
