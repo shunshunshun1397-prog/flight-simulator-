@@ -13,16 +13,20 @@ import {
 } from "./pilot";
 import { instrumentPanel } from "./panel";
 import { runway, type Runway } from "./navigation";
+import { viewSettings } from "./view-settings";
 import { scene } from "./scene";
 const el = (id: string) => document.getElementById(id)!;
 const playfield = el("playfield");
 const sim = new Simulation();
 const view = scene(playfield);
+let redraw = true;
+const cameraPrefs = viewSettings(playfield, () => {
+  redraw = true;
+});
 const panel = instrumentPanel();
 let activeRunway: Runway = panel.runway;
 const mobilePointer = matchMedia("(hover: none) and (pointer: coarse)");
 let rotationPaused = false;
-let redraw = true;
 let playHeight = 1;
 let lastBufferWidth = 0,
   lastBufferHeight = 0,
@@ -188,7 +192,7 @@ document.querySelectorAll<HTMLButtonElement>("#modes button").forEach(
 );
 for (const id of ["pause", "resume", "menu"]) el(id).onclick = pause;
 el("restart").onclick = () => reset(sim.flight.mode);
-el("camera").onclick = view.toggle;
+el("camera").onclick = cameraPrefs.next;
 function changeFlap(delta: number) {
   input().flap = clamp(input().flap + delta, 0, plane.flaps.length - 1);
   showFlaps();
@@ -312,7 +316,7 @@ addEventListener("keydown", (e) => {
   keys.add(e.code);
   if (e.code === "KeyF") changeFlap(1);
   if (e.code === "KeyR") changeFlap(-1);
-  if (e.code === "KeyC") view.toggle();
+  if (e.code === "KeyC") cameraPrefs.next();
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
 document.addEventListener("visibilitychange", () => {
@@ -682,7 +686,8 @@ function frame(now: number) {
     if (sim.flight.crashed) pause();
   }
   if (!document.hidden && (running || redraw)) {
-    view.setInstruments(activeRunway, panel.fpv);
+    view.setView(cameraPrefs.mode);
+    view.setInstruments(activeRunway, panel.fpv, panel.ladder);
     view.draw(sim.flight, running ? dt : 0);
     panel.update(sim.flight, activeRunway, now, view.eye);
     hud();

@@ -21,16 +21,37 @@ export function readings(f: Flight) {
         : wrapHeading(airport.heading + Math.atan2(f.vel.x, -f.vel.z) / deg),
   };
 }
-export function attitudeTransform(pitch: number, roll: number) {
-  return { pitchPixels: pitch * 2.8, rollDegrees: -roll };
-}
 const direction = new Vector3();
 const eyeDirection = new Vector3();
-export function projectVelocity(velocity: Vector3, camera: Camera) {
+export function projectVelocity(
+  velocity: Vector3,
+  camera: Camera,
+  clip = true,
+) {
   if (velocity.lengthSq() < 4) return null;
   eyeDirection.copy(velocity).transformDirection(camera.matrixWorldInverse);
-  if (eyeDirection.z >= 0) return null;
+  if (eyeDirection.z >= -0.001) return null;
   direction.copy(eyeDirection).applyMatrix4(camera.projectionMatrix);
-  if (Math.abs(direction.x) > 1 || Math.abs(direction.y) > 1) return null;
+  if (clip && (Math.abs(direction.x) > 1 || Math.abs(direction.y) > 1))
+    return null;
   return { x: 50 + 50 * direction.x, y: 50 - 50 * direction.y };
+}
+
+const ladderRay = new Vector3();
+export function projectPitchMark(
+  camera: Camera,
+  heading: number,
+  elevation: number,
+  offset: number,
+) {
+  const yaw = (heading + offset) * deg,
+    pitch = elevation * deg;
+  ladderRay
+    .set(
+      Math.sin(yaw) * Math.cos(pitch),
+      Math.sin(pitch),
+      -Math.cos(yaw) * Math.cos(pitch),
+    )
+    .multiplyScalar(10);
+  return projectVelocity(ladderRay, camera, false);
 }

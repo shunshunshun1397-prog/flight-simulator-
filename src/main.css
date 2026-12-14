@@ -534,11 +534,10 @@ dialog fieldset {
 }
 body[data-controls="touch"] #trim-controls {
   display: flex;
-  position: absolute;
-  bottom: calc(100% + 4px);
+  grid-column: 1 / -1;
+  grid-row: 1;
   gap: 2px;
-  left: 50%;
-  transform: translateX(-50%);
+  justify-content: space-between;
 }
 #trim-controls button {
   min-width: 32px;
@@ -552,7 +551,7 @@ body[data-controls="touch"] #trim-controls {
 }
 @media (max-width: 640px) {
   body[data-controls="touch"] footer {
-    left: 42%;
+    left: 50%;
   }
 }
 
@@ -590,10 +589,10 @@ body[data-controls="touch"] #trim-controls {
 }
 aside {
   grid-template-columns: minmax(44px, 1fr) minmax(58px, 1fr);
-  grid-template-rows: repeat(2, minmax(34px, 1fr));
+  grid-template-rows: auto repeat(2, minmax(34px, 1fr));
 }
 #flap-controls {
-  grid-row: 1 / 3;
+  grid-row: 2 / 4;
   display: grid;
   text-align: center;
   align-items: center;
@@ -614,185 +613,297 @@ aside {
   place-items: center;
 }
 
-#playfield section .tape {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 39px;
-  overflow: hidden;
-  margin: 0;
-  display: block;
-  background: #10202fde;
-  border: 1px solid #ffffff45;
-  border-radius: 5px;
+/* Keep HUD geometry in screen coordinates. The visual scale affects the
+   glyphs and layout, while the camera owns the projected cue positions. */
+#playfield {
+  --hud-color: #00ff66;
+  --hud-scale: 1;
+  --hud-opacity: 1;
+  --view-hud-scale: 1;
+  --control-alpha: 0.45;
+  --hud-font: calc(
+    clamp(9px, 2.8cqh, 14px) * var(--hud-scale) * var(--view-hud-scale)
+  );
+  --readout-offset: clamp(85px, 18cqw, 245px);
+}
+#playfield[data-view="CHASE"] {
+  --readout-offset: clamp(90px, 22cqw, 280px);
+}
+#playfield[data-view="COCKPIT"] {
+  --view-hud-scale: 0.86;
+  --readout-offset: clamp(80px, 16cqw, 205px);
+}
+#playfield
+  :is(
+    #left,
+    #right,
+    #heading,
+    #attitude,
+    #bank,
+    #approach-display,
+    #fpv,
+    #reticle,
+    footer,
+    #warning
+  ) {
+  color: var(--hud-color);
+  opacity: var(--hud-opacity);
+  font:
+    700 var(--hud-font)/1.15 ui-monospace,
+    "SFMono-Regular",
+    Consolas,
+    monospace;
+  text-shadow:
+    0 1px 1px #052919,
+    0 0 2px #052919;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
   pointer-events: none;
 }
-#speed-tape {
-  left: calc(100% + 3px);
+#playfield :is(#left, #right) {
+  top: 38%;
+  width: 8.1em;
+  padding: 0;
 }
-#alt-tape {
-  right: calc(100% + 3px);
+#playfield[data-view="CHASE"] :is(#left, #right) {
+  top: 35%;
 }
-.tape span {
-  position: absolute;
-  right: 4px;
-  font: 9px monospace;
-  transform: translateY(-50%);
-  border-right: 3px solid currentColor;
-  padding-right: 2px;
+#playfield[data-view="COCKPIT"] :is(#left, #right) {
+  top: 36%;
 }
-.tape span[data-band="stall"] {
-  color: #ff9a78;
+#playfield #left {
+  left: calc(50% - var(--readout-offset) - 4em);
 }
-.tape span[data-band="flap"] {
-  color: white;
+#playfield #right {
+  right: calc(50% - var(--readout-offset) - 4em);
 }
-.tape span[data-band="fast"] {
-  color: #ff7768;
+#playfield section label {
+  color: inherit;
+  letter-spacing: 0.08em;
+  font: inherit;
 }
-.tape .tape-band {
-  position: absolute;
-  right: 0;
-  width: 3px;
-  background: #edf7ec;
+#playfield section strong {
+  display: inline-block;
+  min-width: 3.1em;
+  padding: 0.05em 0.22em;
+  margin: 0.12em 0;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-size: 1.55em;
+  text-align: center;
 }
-.tape .stall-band {
-  right: 3px;
-  background: #ff865d;
+#playfield section b {
+  color: inherit;
 }
-.tape .fast-band {
-  background: #ff4a44;
+#playfield section div {
+  margin-top: 0.16em;
+  gap: 0.3em;
 }
-#left[data-overspeed="true"] strong {
-  color: #ff8a74;
+#playfield #rwy-summary {
+  font-size: 0.86em;
+  white-space: nowrap;
 }
-#right[data-low="true"] #agl {
-  color: var(--gold);
+#playfield #left[data-overspeed="true"] strong {
+  color: #ff765b;
+}
+#playfield #right[data-low="true"] #agl {
+  text-decoration: underline;
+}
+#heading {
+  height: 3.4em;
+  width: calc(min(28cqw, 330px) * min(1.1, var(--hud-scale)));
+  margin-top: 0;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 10%,
+    #000 90%,
+    transparent
+  );
+  overflow: hidden;
+}
+#heading #hdg {
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  width: auto;
+  padding: 0 0.28em;
+  line-height: 1.15;
+  font-size: 1.2em;
+}
+#heading #true-heading {
+  vertical-align: top;
+  margin-left: 0.28em;
+  color: inherit;
+  font: inherit;
+}
+#ticks {
+  background: repeating-linear-gradient(
+      90deg,
+      currentColor 0 1px,
+      transparent 1px 9px
+    )
+    bottom/100% 6px no-repeat;
+}
+#ticks span {
+  font-size: 0.82em;
+  top: auto;
+  bottom: 0.95em;
 }
 #trk-mark,
 #rwy-mark {
   position: absolute;
   z-index: 2;
   transform: translateX(-50%);
-  font-size: 9px;
+  font-size: 0.72em;
+  color: inherit;
 }
 #trk-mark {
-  top: 0;
-  color: #7ffad0;
+  top: 1.65em;
 }
 #rwy-mark {
   bottom: 0;
-  color: #ffbde7;
 }
 #attitude {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 136px;
-  height: 86px;
-  transform: translate(-50%, -50%);
-  overflow: hidden;
-  pointer-events: none;
+  inset: 0;
+  clip-path: inset(24% 33% 34% 33%);
+}
+#playfield[data-view="COCKPIT"] #attitude {
+  clip-path: inset(26% 37% 36% 37%);
 }
 #pitch-scale {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 0;
-  height: 0;
+  inset: 0;
 }
 #pitch-scale span {
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  border-top: 1px solid #fffd;
-  width: 54px;
-  text-align: right;
-  color: white;
-  font: 8px monospace;
+  height: 0.4em;
+  border-top: 1px solid currentColor;
+  border-left: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+  transform-origin: left top;
+  filter: drop-shadow(0 1px 1px #052919);
 }
-#pitch-scale span[data-zero] {
-  width: 134px;
-  border-top: 2px solid white;
+#pitch-scale span[data-pitch^="-"] {
+  border-top-style: dashed;
+  height: 0.3em;
 }
-#bank-scale {
+#pitch-scale span[data-pitch="0"] {
+  border-left: 0;
+  border-right: 0;
+}
+#pitch-scale b {
   position: absolute;
-  top: 0;
-  width: 100%;
-  display: flex;
-  justify-content: space-around;
-  font: 9px monospace;
-  color: #fff;
+  top: -0.62em;
+  font-size: 0.72em;
 }
-#bank-index {
-  position: absolute;
-  top: 10px;
-  left: calc(50% - 4px);
-  width: 8px;
-  color: var(--gold);
-  font-size: 8px;
-  transform-origin: center 33px;
+#pitch-scale b:first-child {
+  right: calc(100% + 0.35em);
+}
+#pitch-scale b:last-child {
+  left: calc(100% + 0.35em);
+}
+#reticle svg {
+  transform: scale(calc(var(--hud-scale) * var(--view-hud-scale)));
+  transform-origin: 52px 14px;
+}
+#reticle {
+  filter: drop-shadow(0 1px 1px #052919);
 }
 #fpv {
   position: absolute;
   transform: translate(-50%, -50%);
-  color: #7ffad0;
-  pointer-events: none;
-  white-space: nowrap;
-  text-shadow: 0 1px 2px #123;
+  width: 1.72em;
+  height: 1.18em;
+  filter: drop-shadow(0 1px 1px #052919);
+}
+#fpv span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.66em;
+  height: 0.66em;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+#fpv::before,
+#fpv::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 0.53em;
+  border-top: 1px solid currentColor;
+}
+#fpv::before {
+  left: 0;
+}
+#fpv::after {
+  right: 0;
+}
+#fpv span::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  height: 0.28em;
+  border-left: 1px solid currentColor;
 }
 #approach-display {
   position: absolute;
   left: 50%;
-  top: calc(50% + 46px);
+  top: 62%;
   transform: translateX(-50%);
   text-align: center;
-  pointer-events: none;
-  font: 10px monospace;
-  color: #fff;
-  text-shadow: 0 1px 3px #021;
 }
-#runway-info {
+#playfield #runway-info {
+  font-size: 0.74em;
   white-space: nowrap;
 }
-#ils {
+#playfield #ils {
   position: relative;
-  margin: 3px auto;
-  width: 110px;
+  margin: 0.18em auto;
+  width: 10em;
+  font-size: 0.8em;
 }
 .deviation {
   position: relative;
-  background: radial-gradient(circle, #fff 1px, transparent 2px) 0 50%/25% 100%;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.5px) 0
+    50%/25% 100%;
 }
 #loc-scale {
-  height: 9px;
-  margin: 1px 12px;
+  height: 0.8em;
+  margin: 0.15em 1em;
 }
 #gs-scale {
   position: absolute;
-  right: -28px;
+  right: -2.1em;
   bottom: 0;
-  width: 9px;
-  height: 42px;
+  width: 0.8em;
+  height: 3.8em;
   background-size: 100% 25%;
 }
 .deviation i {
   position: absolute;
-  width: 7px;
-  height: 7px;
+  width: 0.55em;
+  height: 0.55em;
   border-radius: 0;
-  background: #fcaeff;
+  background: currentColor;
   transform: translate(-50%, -50%) rotate(45deg);
 }
 #papi {
   display: flex;
   justify-content: center;
-  gap: 3px;
-  margin: 2px;
+  gap: 0.22em;
+  margin: 0.15em;
 }
 #papi i {
-  width: 7px;
-  height: 7px;
+  width: 0.58em;
+  height: 0.58em;
   border: 1px solid #142436;
   background: #ec3e38;
   border-radius: 50%;
@@ -800,50 +911,118 @@ aside {
 #papi i.white {
   background: #fff;
 }
-#playfield[data-detail="false"]
-  :is(.details, .tape, #approach-display, #attitude, #fpv) {
-  display: none;
+#bank {
+  position: absolute;
+  bottom: calc(var(--bottom) + 3.4em);
+  left: 50%;
+  width: 10em;
+  height: 1.7em;
+  transform: translateX(-50%);
+  text-align: center;
 }
-@media (max-height: 340px) {
-  #attitude {
-    height: 66px;
-  }
-  #approach-display {
-    top: calc(50% + 32px);
-    font-size: 9px;
-  }
-  #runway-info {
-    white-space: normal;
-    max-width: 155px;
-  }
+#bank-scale {
+  display: flex;
+  justify-content: space-around;
+  border-bottom: 1px solid currentColor;
+  font-size: 0.72em;
 }
-@media (max-height: 340px) {
-  body[data-controls="touch"] #approach-display {
-    top: calc(var(--top) + 42px);
-  }
+#bank-index {
+  position: absolute;
+  left: calc(50% - 0.4em);
+  top: 0.85em;
+  font-size: 0.8em;
+  transform-origin: center -3.1em;
 }
-#warning {
+#playfield footer {
+  bottom: var(--bottom);
+  max-width: 55%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.16em;
+  padding: 0;
+  font-size: calc(var(--hud-font) * 0.82);
+  text-align: center;
+}
+#playfield #status {
+  color: inherit;
+}
+#playfield #warning {
+  color: #ffe064;
   z-index: 2;
+  top: 24%;
+  white-space: nowrap;
+}
+#playfield :is(button, #rudder, #throttle) {
+  background: rgb(8 25 39 / var(--control-alpha));
+  color: white;
+}
+#playfield :is(button:active, button.active, #brake.active) {
+  background: var(--gold);
+  color: #10202f;
+}
+#playfield #view-notice {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--top) + 3.9em);
+  transform: translateX(-50%);
+  font: 700 11px monospace;
+  letter-spacing: 0.14em;
+  color: var(--hud-color);
+  text-shadow: 0 1px 2px #051c0e;
+  pointer-events: none;
+}
+#playfield[data-detail="false"]
+  :is(
+    .details,
+    #approach-display,
+    #attitude,
+    #bank,
+    #fpv,
+    #trk-mark,
+    #rwy-mark
+  ) {
+  display: none;
 }
 #instrument-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-#bank-index {
-  text-shadow: 0 1px 2px #123;
+@media (max-height: 350px) {
+  #playfield :is(#left, #right) {
+    top: 31%;
+  }
+  #playfield #approach-display {
+    top: 58%;
+  }
+  #playfield #runway-info {
+    font-size: 0.69em;
+  }
+  #playfield #bank {
+    bottom: calc(var(--bottom) + 2.5em);
+  }
 }
-#playfield[data-detail="false"] :is(#trk-mark, #rwy-mark) {
-  display: none;
+@media (max-height: 350px) {
+  body[data-controls="touch"] #playfield :is(#left, #right) {
+    top: calc(var(--top) + 40px);
+  }
 }
-.tape-current {
-  position: absolute;
-  left: 1px;
-  top: 50%;
-  transform: translateY(-50%);
-  padding: 1px 2px;
-  border: 1px solid var(--gold);
-  border-radius: 3px;
-  background: #122638;
-  color: var(--gold);
-  font: 700 10px monospace;
+@media (max-height: 285px) {
+  body[data-controls="touch"] #playfield {
+    --hud-font: calc(8px * min(var(--hud-scale), 1.16) * var(--view-hud-scale));
+  }
+}
+#hud-preview {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.7em;
+  margin: 0.5em 0 1em;
+  padding: 0.38em 0.55em;
+  max-width: 14em;
+  border-radius: 5px;
+  font-family: ui-monospace, monospace;
+}
+#hud-preview b {
+  padding: 0 0.25em;
+  border: 1px solid currentColor;
 }
