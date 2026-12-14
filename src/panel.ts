@@ -1,4 +1,4 @@
-import { plane, deg } from "./config";
+import { plane, deg, kt } from "./config";
 import {
   approachConfig,
   approachInfo,
@@ -9,7 +9,7 @@ import {
   type Position,
   type Runway,
 } from "./navigation";
-import { attitudeTransform, feet, readings } from "./instruments";
+import { feet, readings } from "./instruments";
 import type { Flight } from "./physics";
 
 const element = (id: string) => document.getElementById(id)!;
@@ -21,50 +21,15 @@ const put = (id: string, text: string | number) => {
 const clamp = (n: number) => Math.max(-1, Math.min(1, n));
 const formatHeading = (n: number) =>
   String((Math.round(n) + 360) % 360).padStart(3, "0") + "°";
-function makeTape(id: string, baseStep: number, pixels: number) {
-  const tape = element(id);
-  const bands = ["stall-band", "tape-band", "fast-band"].map((className) => {
-    const n = document.createElement("div");
-    n.className = className + " tape-band";
-    tape.append(n);
-    return n;
-  });
-  const marks = Array.from({ length: 9 }, () =>
-    tape.appendChild(document.createElement("span")),
-  );
-  const current = document.createElement("b");
-  current.className = "tape-current";
-  tape.append(current);
-  return (
-    value: number,
-    ranges: readonly (readonly [number, number])[] = [],
-  ) => {
-    current.textContent = String(Math.round(value));
-    const base = Math.floor(value / baseStep) * baseStep;
-    marks.forEach((mark, i) => {
-      const tick = base + (i - 4) * baseStep;
-      mark.textContent = String(tick);
-      mark.style.top = `calc(50% + ${(value - tick) * pixels}px)`;
-      mark.hidden = id === "speed-tape" && tick < 0;
-    });
-    bands.forEach((band, i) => {
-      const range = ranges[i];
-      band.hidden = !range;
-      if (!range) return;
-      band.style.top = `calc(50% + ${(value - range[1]) * pixels}px)`;
-      band.style.height = (range[1] - range[0]) * pixels + "px";
-    });
-  };
-}
 export function instrumentPanel() {
   const options = {
-    basic: ["基本HUD", "#left,#right,#heading,#warning"],
+    basic: ["基本HUD", "#left,#right,#heading,#warning,#reticle,footer"],
     detail: ["詳細HUD", ""],
-    attitude: ["人工水平儀", "#attitude"],
+    attitude: ["人工水平儀", "#attitude,#bank"],
     fpv: ["飛行経路マーカー", ""],
     ils: ["ILS", "#ils"],
     papi: ["PAPI補助", "#papi"],
-    runway: ["滑走路情報", "#runway-info"],
+    runway: ["滑走路情報", "#runway-info,#rwy-summary"],
   } as const;
   type Option = keyof typeof options;
   const optionNames = Object.keys(options) as Option[];
@@ -125,16 +90,6 @@ export function instrumentPanel() {
   }
   debug.onchange = select.onchange = approach.onchange = save;
   apply();
-  const speedTape = makeTape("speed-tape", 10, 1.5);
-  const altTape = makeTape("alt-tape", 100, 0.17);
-  const pitchScale = element("pitch-scale");
-  for (let angle = -30; angle <= 30; angle += 5) {
-    const mark = document.createElement("span");
-    mark.style.top = -angle * 2.8 + "px";
-    if (angle === 0) mark.dataset.zero = "";
-    else mark.textContent = String(angle);
-    pitchScale.append(mark);
-  }
   const dots = Array.from(element("papi").children);
   let previous: Flight | undefined,
     last = 0,
@@ -145,6 +100,9 @@ export function instrumentPanel() {
     },
     get start() {
       return approach.value;
+    },
+    get ladder() {
+      return checks.detail.checked && checks.attitude.checked;
     },
     get fpv() {
       return checks.detail.checked && checks.fpv.checked;
@@ -159,10 +117,9 @@ export function instrumentPanel() {
           : rawVs;
       previous = f;
       last = now;
-      const { pitch, roll, heading } = f.angles;
-      const attitude = attitudeTransform(pitch, roll);
-      pitchScale.style.transform = `rotate(${attitude.rollDegrees}deg) translateY(${attitude.pitchPixels}px)`;
-      element("bank-index").style.transform = `rotate(${roll}deg)`;
+      const { roll, heading } = f.angles;
+      element("bank-index").style.transform =
+        `rotate(${clamp(roll / 60) * 60}deg)`;
       put("ias", Math.round(m.ias));
       put("tas", Math.round(m.tas));
       put("gs", Math.round(m.gs));
@@ -170,7 +127,12 @@ export function instrumentPanel() {
       put("agl", Math.round(m.agl));
       put("vs", (vs >= 5 ? "+" : "") + Math.round(vs / 10) * 10);
       put("track", m.track === null ? "—" : formatHeading(m.track));
-      put("aoa", `${(f.alpha / deg).toFixed(1)}° · ${f.data.load.toFixed(1)}g`);
+      put("aoa", (f.alpha / deg).toFixed(1) + "°");
+      put("load", f.data.load.toFixed(1));
+      const soundSpeed = Math.sqrt(
+        1.4 * 287.05 * Math.max(216.65, 288.15 - 0.0065 * f.pos.y),
+      );
+      put("mach", ((m.tas * kt) / soundSpeed).toFixed(2));
       const speed = plane.speeds;
       const overspeed = m.ias > (f.input.flap ? speed.flapHigh : speed.max);
       element("left").dataset.overspeed = String(overspeed);
@@ -186,12 +148,6 @@ export function instrumentPanel() {
               : "",
       );
       if (!checks.detail.checked) return;
-      speedTape(m.ias, [
-        [0, speed.stall[f.input.flap]],
-        [speed.flapLow, speed.flapHigh],
-        [f.input.flap ? speed.flapHigh : speed.max, 350],
-      ]);
-      altTape(m.msl);
       const r = runway(id),
         info = approachInfo(f.pos, id);
       for (const [key, direction] of [
@@ -204,6 +160,8 @@ export function instrumentPanel() {
         marker.style.left = `calc(50% + ${Number.isFinite(delta) ? delta * 1.8 : 0}px)`;
         marker.hidden = !Number.isFinite(delta);
       }
+      const runwaySummary = `RWY ${id} · ${(info.distance / nm).toFixed(2)} NM`;
+      put("rwy-summary", runwaySummary);
       put(
         "runway-info",
         `RWY ${id} ${formatHeading(r.heading)} · ${(info.distance / nm).toFixed(2)} NM · ELEV ${Math.round(r.elevation * feet)} ft · XT ${Math.round(info.cross)} m · Δ ${Math.round(info.heightError * feet)} ft`,

@@ -1,6 +1,8 @@
 import * as T from "three";
+import { cockpitEye, cockpitModel } from "./cockpit";
+import type { ViewMode } from "./view-settings";
 import { airport as r } from "./config";
-import { projectVelocity } from "./instruments";
+import { projectPitchMark, projectVelocity } from "./instruments";
 import { papiPositions, papiSignal, type Runway } from "./navigation";
 import { aircraft } from "./model";
 import type { Flight } from "./physics";
@@ -25,6 +27,23 @@ export function scene(playfield: HTMLElement) {
   const world = new T.Scene(),
     cam = new T.PerspectiveCamera(54, 1, 0.15, 35000),
     plane = aircraft();
+  const cockpit = cockpitModel();
+  world.add(cockpit);
+  const pitchScale = playfield.querySelector<HTMLElement>("#pitch-scale")!;
+  const rungs = Array.from({ length: 19 }, (_, i) => {
+    const angle = (i - 9) * 5;
+    const node = document.createElement("span");
+    node.dataset.pitch = String(angle);
+    if (angle !== 0) {
+      for (let side = 0; side < 2; side++) {
+        const text = document.createElement("b");
+        text.textContent = String(Math.abs(angle));
+        node.append(text);
+      }
+    }
+    pitchScale.append(node);
+    return { node, angle };
+  });
   const sun = new T.DirectionalLight(0xffefd5, 2.25);
   sun.position.set(-5, 9, 4);
   world.add(plane, sun, new T.HemisphereLight(0xf5faff, 0xb5ac99, 1.65));
@@ -221,26 +240,32 @@ export function scene(playfield: HTMLElement) {
   }));
   for (const { points } of papi) world.add(points);
   let runway: Runway = "09",
-    showFpv = true;
-  let chase = true,
+    showFpv = true,
+    showLadder = true;
+  let mode: ViewMode = "CHASE",
     reset = true,
-    renderHeight = 1;
+    renderHeight = 1,
+    renderWidth = 1;
   return {
     resize(width: number, height: number, pixelRatio: number) {
       renderHeight = height;
+      renderWidth = width;
       cam.aspect = width / height;
       cam.updateProjectionMatrix();
       // CSS owns the display size. The DPR affects only the drawing buffer.
       renderer.setDrawingBufferSize(width, height, pixelRatio);
     },
     eye: cam.position,
-    setInstruments(id: Runway, fpvEnabled: boolean) {
+    setInstruments(id: Runway, fpvEnabled: boolean, ladderEnabled: boolean) {
       runway = id;
       showFpv = fpvEnabled;
+      showLadder = ladderEnabled;
     },
-    toggle() {
-      chase = !chase;
-      reset = true;
+    setView(next: ViewMode) {
+      if (mode !== next) {
+        mode = next;
+        reset = true;
+      }
     },
     reset() {
       reset = true;
@@ -248,7 +273,18 @@ export function scene(playfield: HTMLElement) {
     draw(f: Flight, dt: number) {
       plane.position.copy(f.pos);
       plane.quaternion.copy(f.attitude);
+      const chase = mode === "CHASE";
       plane.visible = chase;
+      cockpit.visible = mode === "COCKPIT";
+      if (cockpit.visible) {
+        cockpit.position.copy(f.pos);
+        cockpit.quaternion.copy(f.attitude);
+      }
+      const near = cockpit.visible ? 0.08 : 0.15;
+      if (cam.near !== near) {
+        cam.near = near;
+        cam.updateProjectionMatrix();
+      }
       shade.position.x = f.pos.x;
       shade.position.z = f.pos.z;
       shade.rotation.order = "YXZ";
@@ -264,7 +300,9 @@ export function scene(playfield: HTMLElement) {
           .add(f.pos);
       } else {
         cam.quaternion.copy(f.attitude);
-        cam.position.set(0, 0.53, -0.35).applyQuaternion(f.attitude).add(f.pos);
+        if (cockpit.visible) cam.position.copy(cockpitEye);
+        else cam.position.set(0, 0.53, -0.35);
+        cam.position.applyQuaternion(f.attitude).add(f.pos);
       }
       reset = false;
       sky.position.copy(cam.position);
@@ -279,6 +317,28 @@ export function scene(playfield: HTMLElement) {
       locator.position.set(0, size * 0.36, -1000);
       if (chase) cam.rotateX(-0.068);
       cam.updateMatrixWorld();
+      if (showLadder) {
+        const heading = f.angles.heading - r.heading;
+        const cameraPitch =
+          (Math.asin(-cam.matrixWorld.elements[9]) * 180) / Math.PI;
+        for (const { node, angle } of rungs) {
+          if (Math.abs(angle - cameraPitch) > 37) {
+            node.hidden = true;
+            continue;
+          }
+          const half = angle === 0 ? 11 : 4.5;
+          const left = projectPitchMark(cam, heading, angle, -half),
+            right = projectPitchMark(cam, heading, angle, half);
+          node.hidden = !left || !right;
+          if (!left || !right) continue;
+          const dx = ((right.x - left.x) * renderWidth) / 100,
+            dy = ((right.y - left.y) * renderHeight) / 100;
+          node.style.left = left.x.toFixed(2) + "%";
+          node.style.top = left.y.toFixed(2) + "%";
+          node.style.width = Math.hypot(dx, dy).toFixed(1) + "px";
+          node.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+        }
+      }
       const marker = showFpv ? projectVelocity(f.vel, cam) : null;
       fpv.hidden = !marker;
       if (marker) {

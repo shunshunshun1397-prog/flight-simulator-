@@ -80,6 +80,34 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForSelector("#ias:not(:empty)");
   await page.screenshot({ path: "/tmp/runway.png" });
+  const cameraMode = (mode) =>
+    page.waitForFunction(
+      (expected) =>
+        document.querySelector("#playfield").dataset.view === expected,
+      mode,
+    );
+  assert.equal(await page.locator(".tape").count(), 0);
+  assert.equal(
+    await page
+      .locator("#left")
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
+    "rgba(0, 0, 0, 0)",
+  );
+  assert.equal(
+    await page.locator("#left").evaluate((el) => getComputedStyle(el).color),
+    "rgb(0, 255, 102)",
+  );
+  await cameraMode("CHASE");
+  for (const mode of ["FIRST PERSON", "COCKPIT", "CHASE"]) {
+    await page.tap("#camera");
+    await cameraMode(mode);
+    assert.equal(await page.locator("#flap-angle").textContent(), "0°");
+    assert.equal(await page.locator("#percent").textContent(), "0%");
+    if (mode === "COCKPIT")
+      await page.screenshot({ path: "/tmp/phase31-cockpit.png" });
+    // The zoom guard intentionally rejects immediate repeats of header taps.
+    await page.waitForTimeout(420);
+  }
   await page.tap("#trim-up");
   await page.waitForFunction(
     () => document.querySelector("#trim-zero").textContent === "TRIM 1%",
@@ -430,6 +458,28 @@ try {
     false,
   );
   assert.equal(await page.locator("#runway").inputValue(), "27");
+  await page.selectOption("#hud-view", "COCKPIT");
+  await page.locator("#hud-size").fill("120");
+  await page.locator("#hud-opacity").fill("65");
+  await page.locator("#control-opacity").fill("35");
+  await page.selectOption("#hud-color", "white");
+  await page.tap("#resume");
+  await cameraMode("COCKPIT");
+  await checkLayout(page, 1.6, true);
+  await page.tap("#restart");
+  await checkRapidTaps();
+  await page.reload();
+  await cameraMode("COCKPIT");
+  await page.tap("#menu");
+  assert.equal(await page.locator("#hud-size").inputValue(), "120");
+  assert.equal(await page.locator("#hud-opacity").inputValue(), "65");
+  assert.equal(await page.locator("#control-opacity").inputValue(), "35");
+  assert.equal(await page.locator("#hud-color").inputValue(), "white");
+  await page.selectOption("#hud-view", "CHASE");
+  assert.equal(await page.locator("#hud-size").inputValue(), "100");
+  assert.equal(await page.locator("#hud-opacity").inputValue(), "100");
+  await page.tap("#view-reset");
+  assert.equal(await page.locator("#control-opacity").inputValue(), "45");
   await page.close();
 
   const desktop = await browser.newPage({

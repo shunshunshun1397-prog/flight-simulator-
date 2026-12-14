@@ -4,7 +4,7 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { Flight } from "../src/physics";
 import {
   readings,
-  attitudeTransform,
+  projectPitchMark,
   projectVelocity,
 } from "../src/instruments";
 import {
@@ -26,14 +26,21 @@ test("IAS reflects density, TAS vector differs from GS, MSL differs from AGL and
   assert.equal(readings(f).vs, -m.vs);
 });
 test("horizon sinks on pitch-up and rotates opposite both bank signs", () => {
-  assert.deepEqual(attitudeTransform(10, 20), {
-    pitchPixels: 28,
-    rollDegrees: -20,
-  });
-  assert.deepEqual(attitudeTransform(-10, -20), {
-    pitchPixels: -28,
-    rollDegrees: 20,
-  });
+  const camera = new PerspectiveCamera(54, 1.8, 0.08, 1000);
+  const horizon = () => projectPitchMark(camera, 0, 0, 0)!;
+  camera.rotation.x = 10 * deg;
+  camera.updateMatrixWorld();
+  assert.ok(horizon().y > 50);
+  camera.rotation.x = -10 * deg;
+  camera.updateMatrixWorld();
+  assert.ok(horizon().y < 50);
+  for (const sign of [-1, 1]) {
+    camera.rotation.set(0, 0, sign * 20 * deg);
+    camera.updateMatrixWorld();
+    const left = projectPitchMark(camera, 0, 0, -5)!;
+    const right = projectPitchMark(camera, 0, 0, 5)!;
+    assert.ok(sign * (right.y - left.y) > 0);
+  }
   assert.equal(headingDelta(0, 359), 1);
   assert.equal(headingDelta(359, 0), -1);
 });
