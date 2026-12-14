@@ -1,3 +1,4 @@
+import { smoothTouch, touchAxis } from "../src/pilot";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Flight } from "../src/physics";
@@ -55,3 +56,13 @@ for (const mode of ["keyboard", "mouse"] as const) {
     assert.ok(landing.groundSpeed < 0.1);
   });
 }
+
+test("touch Expo softens small inputs and permits full deflection", () => {
+  assert.equal(touchAxis(0.04, 0.6, 2, 0.05), 0);
+  assert.ok(touchAxis(0.15, 0.6, 2, 0.05) < 0.01);
+  assert.equal(touchAxis(1, 0.6, 2, 0.05), 0.6);
+  assert.equal(touchAxis(-2, 1, 2, 0.05), -1);
+  assert.ok(smoothTouch(0, 1, 1 / 60) < 0.5);
+  assert.ok(smoothTouch(0, 1, 0.105) > 0.94);
+  assert.equal(smoothTouch(0, 0, 1 / 60), 0);
+});

@@ -47,6 +47,22 @@ try {
           parseFloat(document.querySelector("#" + id + " em").style.left) > 55,
       ),
   );
+  const viewport = () =>
+    page.evaluate(() => [
+      visualViewport.scale,
+      visualViewport.offsetLeft,
+      visualViewport.offsetTop,
+      scrollX,
+      scrollY,
+    ]);
+  const beforeGestures = await viewport();
+  touchPoints[0].x += 220;
+  await c.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints });
+  await page.waitForFunction(
+    () =>
+      document.querySelector("#stick em").style.left === "84%" &&
+      document.querySelector("#brake.active"),
+  );
   await c.send("Input.dispatchTouchEvent", {
     type: "touchEnd",
     touchPoints: [],
@@ -56,6 +72,24 @@ try {
       !document.querySelector("#brake.active") &&
       document.querySelector("#stick em").style.left === "50%",
   );
+  for (let i = 0; i < 2; i++) await page.touchscreen.tap(420, 135);
+  for (let i = 0; i < 2; i++) await page.tap("#flaps");
+  await page.waitForFunction(() =>
+    document.querySelector("#flaps").textContent.includes("20"),
+  );
+  assert.deepEqual(await viewport(), beforeGestures);
+
+  await page.tap("#menu");
+  await page.locator("#touch-pitch").fill("100");
+  await page.locator("#touch-expo").fill("2.7");
+  await page.reload();
+  await page.tap("#menu");
+  assert.equal(await page.locator("#touch-pitch").inputValue(), "100");
+  assert.equal(await page.locator("#touch-expo").inputValue(), "2.7");
+  await page.tap("#touch-reset");
+  assert.equal(await page.locator("#touch-pitch").inputValue(), "60");
+  assert.equal(await page.locator("#touch-expo").inputValue(), "2");
+  await page.tap("#resume");
   await page.tap("#menu");
   await page.getByText("着陸練習", { exact: true }).tap();
   await page.waitForFunction(

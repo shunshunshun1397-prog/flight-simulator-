@@ -1,9 +1,32 @@
 * {
   box-sizing: border-box;
+}
+html,
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body {
+  min-height: 100dvh;
+}
+body > :not(dialog),
+body > :not(dialog) * {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+body > :not(dialog) button {
+  touch-action: manipulation;
+}
+dialog {
+  overscroll-behavior: contain;
+}
+#touch-settings output {
+  color: var(--gold);
+}
+#touch-settings input {
+  width: min(100%, 240px);
 }
 :root {
   --dark: #10202fe0;
@@ -274,8 +297,9 @@ dialog {
   padding: 22px;
   touch-action: pan-y;
 }
-dialog * {
-  touch-action: pan-y;
+dialog button,
+dialog summary {
+  touch-action: manipulation;
 }
 dialog::backdrop {
   background: #0b1d2b80;

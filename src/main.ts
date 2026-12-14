@@ -1,7 +1,15 @@
 import "./main.css";
 import { Simulation, type Mode } from "./physics";
 import { airport, kt, deg, plane } from "./config";
-import { clamp, keyboardAxis, mouseAxis, type ControlMode } from "./pilot";
+import {
+  clamp,
+  keyboardAxis,
+  mouseAxis,
+  touchAxis,
+  smoothTouch,
+  touchDefaults,
+  type ControlMode,
+} from "./pilot";
 import { scene } from "./scene";
 const sim = new Simulation(),
   view = scene();
@@ -14,7 +22,10 @@ const dialog = document.querySelector("dialog")!;
 const modeSelect = el("control-mode") as HTMLSelectElement;
 const invert = el("invert-pitch") as HTMLInputElement;
 const prefsKey = "flight-deck-controls";
-const tuning = ["gain", "mouse-pitch", "mouse-roll"] as const;
+const touchSettings = Object.keys(
+  touchDefaults,
+) as (keyof typeof touchDefaults)[];
+const tuning = ["gain", "mouse-pitch", "mouse-roll", ...touchSettings] as const;
 let controlMode: ControlMode = matchMedia("(pointer: coarse)").matches
   ? "touch"
   : "mouse";
@@ -57,6 +68,9 @@ const flightKeys = new Set([
   "End",
 ]);
 const keys = new Set<string>();
+const cancelDrags: (() => void)[] = [];
+let touchPitch = 0,
+  touchRoll = 0;
 let x = 0,
   y = 0,
   rudder = 0,
@@ -65,6 +79,8 @@ let x = 0,
 const input = () => sim.flight.input;
 function clear() {
   keys.clear();
+  cancelDrags.forEach((cancel) => cancel());
+  touchPitch = touchRoll = 0;
   x = y = rudder = 0;
   brake = false;
   mouseX = mouseY = keyPitch = keyRoll = keyYaw = 0;
@@ -77,6 +93,7 @@ function applyMode() {
   mouseEnabled = false;
   modeSelect.value = controlMode;
   document.body.dataset.controls = controlMode;
+  el("touch-settings").hidden = controlMode !== "touch";
   el("mouse-settings").hidden = controlMode !== "mouse";
 }
 function saveControls() {
@@ -146,6 +163,23 @@ modeSelect.onchange = () => {
 };
 invert.onchange = saveControls;
 for (const id of tuning) el(id).onchange = saveControls;
+function showTouchSettings() {
+  for (const id of touchSettings) {
+    const number = value(id);
+    write(
+      id + "-value",
+      id === "touch-expo" ? number.toFixed(1) : number + "%",
+    );
+  }
+}
+for (const id of touchSettings) el(id).oninput = showTouchSettings;
+el("touch-reset").onclick = () => {
+  for (const id of touchSettings)
+    (el(id) as HTMLInputElement).value = String(touchDefaults[id]);
+  showTouchSettings();
+  saveControls();
+};
+showTouchSettings();
 const fullscreen = el("fullscreen");
 fullscreen.hidden = !document.fullscreenEnabled;
 fullscreen.onclick = async () => {
@@ -213,7 +247,51 @@ document.addEventListener("visibilitychange", () => {
   last = performance.now();
 });
 addEventListener("blur", clear);
-addEventListener("contextmenu", (e) => e.preventDefault());
+// Safari's legacy gesture events supplement touch-action. Cancel movement
+// without cancelling touchstart, which would suppress native button clicks.
+function preventPlayGesture(event: Event) {
+  if (!dialog.open && event.cancelable) event.preventDefault();
+}
+for (const type of [
+  "touchmove",
+  "gesturestart",
+  "gesturechange",
+  "gestureend",
+  "contextmenu",
+]) {
+  document.addEventListener(type, preventPlayGesture, { passive: false });
+}
+let lastPlayTap: Touch | undefined;
+let lastPlayTapAt = 0;
+document.addEventListener(
+  "touchend",
+  (event) => {
+    if (
+      dialog.open ||
+      event.touches.length ||
+      event.changedTouches.length !== 1
+    )
+      return;
+    if (event.target instanceof Element && event.target.closest("button"))
+      return;
+    const tap = event.changedTouches[0];
+    if (
+      lastPlayTap &&
+      event.timeStamp - lastPlayTapAt < 320 &&
+      Math.hypot(
+        tap.clientX - lastPlayTap.clientX,
+        tap.clientY - lastPlayTap.clientY,
+      ) < 32
+    ) {
+      preventPlayGesture(event);
+      lastPlayTap = undefined;
+    } else {
+      lastPlayTap = tap;
+      lastPlayTapAt = event.timeStamp;
+    }
+  },
+  { passive: false },
+);
 function drag(id: string, move: (e: PointerEvent) => void, end: () => void) {
   const pad = el(id);
   let owner: number | null = null;
@@ -227,26 +305,31 @@ function drag(id: string, move: (e: PointerEvent) => void, end: () => void) {
     if (owner === e.pointerId && controlMode === "touch" && !dialog.open)
       move(e);
   };
+  function release() {
+    if (owner === null) return;
+    const pointer = owner;
+    owner = null;
+    if (pad.hasPointerCapture(pointer)) pad.releasePointerCapture(pointer);
+    end();
+  }
+  cancelDrags.push(release);
   pad.onlostpointercapture =
     pad.onpointercancel =
     pad.onpointerup =
-      (e) => {
-        if (owner === e.pointerId) {
-          owner = null;
-          end();
-        }
+      (event) => {
+        if (owner === event.pointerId) release();
       };
 }
 drag(
   "stick",
   (e) => {
     const b = el("stick").getBoundingClientRect();
-    const axis = (n: number) =>
-      Math.sign(n) * clamp((Math.abs(n) - 0.07) / 0.93, 0);
-    x = axis((2 * (e.clientX - b.left)) / b.width - 1);
-    y = axis((2 * (e.clientY - b.top)) / b.height - 1);
+    x = clamp((2 * (e.clientX - b.left)) / b.width - 1);
+    y = clamp((2 * (e.clientY - b.top)) / b.height - 1);
   },
-  () => (x = y = 0),
+  () => {
+    x = y = touchPitch = touchRoll = 0;
+  },
 );
 drag(
   "rudder",
@@ -285,8 +368,20 @@ function update(dt: number) {
     ? mouseAxis(mouseY, value("mouse-pitch")) * (invert.checked ? -1 : 1)
     : 0;
   const roll = mouseEnabled ? mouseAxis(mouseX, value("mouse-roll")) : 0;
-  u.pitch = clamp(gain * (y + keyPitch) + pitch + trim);
-  u.roll = clamp(gain * (x + keyRoll) + roll);
+  const expo = value("touch-expo");
+  const deadZone = value("touch-dead-zone") / 100;
+  touchPitch = smoothTouch(
+    touchPitch,
+    touchAxis(y, value("touch-pitch") / 100, expo, deadZone),
+    dt,
+  );
+  touchRoll = smoothTouch(
+    touchRoll,
+    touchAxis(x, value("touch-roll") / 100, expo, deadZone),
+    dt,
+  );
+  u.pitch = clamp(touchPitch + gain * keyPitch + pitch + trim);
+  u.roll = clamp(touchRoll + gain * keyRoll + roll);
   u.yaw = clamp(rudder + keyYaw);
   u.brake = brake || !!held("B");
   const mod = (s: string) =>
@@ -343,8 +438,8 @@ function hud() {
     `calc(50% + ${mouseY * innerHeight * 0.37}px)`;
   el("brake").classList.toggle("active", u.brake);
   const knob = (id: string) => el(id).querySelector("em")!.style;
-  knob("stick").left = 50 + 34 * u.roll + "%";
-  knob("stick").top = 50 + 34 * u.pitch + "%";
+  knob("stick").left = 50 + 34 * x + "%";
+  knob("stick").top = 50 + 34 * y + "%";
   knob("rail").top = 100 - 100 * u.throttle + "%";
   knob("rudder").left = 50 + 44 * u.yaw + "%";
 }
