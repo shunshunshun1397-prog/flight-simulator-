@@ -517,3 +517,44 @@ dialog fieldset {
     display: none;
   }
 }
+#report {
+  white-space: pre-line;
+  line-height: 1.55;
+}
+#debug {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  padding: 6px;
+  margin: 0;
+  background: var(--dark);
+  font: 11px/1.35 monospace;
+  pointer-events: none;
+}
+#trim-controls {
+  display: none;
+}
+body[data-controls="touch"] #trim-controls {
+  display: flex;
+  position: absolute;
+  bottom: calc(100% + 4px);
+  gap: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#trim-controls button {
+  min-width: 32px;
+  height: 34px;
+  padding: 3px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#trim-zero {
+  width: 76px;
+}
+@media (max-width: 640px) {
+  body[data-controls="touch"] footer {
+    left: 42%;
+  }
+}

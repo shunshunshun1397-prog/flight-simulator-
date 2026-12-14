@@ -80,6 +80,20 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForSelector("#ias:not(:empty)");
   await page.screenshot({ path: "/tmp/runway.png" });
+  await page.tap("#trim-up");
+  await page.waitForFunction(
+    () => document.querySelector("#trim-zero").textContent === "TRIM 1%",
+  );
+  await page.tap("#trim-zero");
+  await page.tap("#menu");
+  await page.check("#debug-toggle");
+  await page.tap("#resume");
+  await page.waitForFunction(() =>
+    document.querySelector("#debug").textContent.includes("FPS"),
+  );
+  await page.tap("#menu");
+  await page.uncheck("#debug-toggle");
+  await page.tap("#resume");
   const c = await page.context().newCDPSession(page);
   const phoneMetrics = (width, height, portrait = false) =>
     c.send("Emulation.setDeviceMetricsOverride", {
