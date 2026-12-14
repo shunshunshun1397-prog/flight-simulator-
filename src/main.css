@@ -1,9 +1,32 @@
 * {
   box-sizing: border-box;
+}
+html,
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body {
+  min-height: 100dvh;
+}
+body > :not(dialog),
+body > :not(dialog) * {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+body > :not(dialog) button {
+  touch-action: manipulation;
+}
+dialog {
+  overscroll-behavior: contain;
+}
+#touch-settings output {
+  color: var(--gold);
+}
+#touch-settings input {
+  width: min(100%, 240px);
 }
 :root {
   --dark: #10202fe0;
@@ -274,8 +297,9 @@ dialog {
   padding: 22px;
   touch-action: pan-y;
 }
-dialog * {
-  touch-action: pan-y;
+dialog button,
+dialog summary {
+  touch-action: manipulation;
 }
 dialog::backdrop {
   background: #0b1d2b80;
@@ -395,5 +419,48 @@ dialog button {
   }
   i {
     font-size: 25vw;
+  }
+}
+
+body:not([data-controls="touch"]) :is(#stick, #throttle, aside),
+body[data-controls="touch"] #power,
+[hidden] {
+  display: none !important;
+}
+#mouse-center,
+#mouse-position {
+  position: fixed;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+#mouse-center {
+  top: 50%;
+  left: 50%;
+  width: 31px;
+  height: 31px;
+  border: 1px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 3px #142436;
+}
+#mouse-position {
+  width: 10px;
+  height: 10px;
+  border: 2px solid #17293c;
+  background: var(--gold);
+  border-radius: 50%;
+}
+dialog {
+  overflow: auto;
+}
+dialog fieldset {
+  border: var(--edge);
+}
+#mouse-status:empty {
+  display: none;
+}
+@media (max-width: 650px) {
+  body[data-controls="touch"] #fullscreen {
+    display: none;
   }
 }
