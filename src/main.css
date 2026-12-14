@@ -279,7 +279,7 @@ footer {
   font-size: 13px;
 }
 #throttle {
-  height: var(--pad);
+  height: min(calc(2 * var(--pad)), var(--throttle-clearance, 100%));
   width: var(--throttle-width);
   text-align: center;
   padding: 10px;
